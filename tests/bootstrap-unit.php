@@ -103,9 +103,19 @@ if (!function_exists('db_fetch_assoc')) {
 	}
 }
 
+$GLOBALS['__test_db_fetch_assoc_return'] = [];
+
 if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = []) {
-		return [];
+		$GLOBALS['__test_db_calls'][] = ['fn' => 'db_fetch_assoc_prepared', 'sql' => $sql, 'params' => $params];
+
+		return $GLOBALS['__test_db_fetch_assoc_return'];
+	}
+}
+
+if (!function_exists('reportit_test_set_db_fetch_assoc_return')) {
+	function reportit_test_set_db_fetch_assoc_return($value) {
+		$GLOBALS['__test_db_fetch_assoc_return'] = $value;
 	}
 }
 
