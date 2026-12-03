@@ -845,7 +845,7 @@ function form_save(): void {
 
 	if (isset($post['save_component_template'])) {
 		$ds_items            = [];
-		$used_data_sources   = '';
+		$used_data_sources   = [];
 		$unused_data_sources = false;
 
 		// ================= input validation =================
@@ -885,7 +885,15 @@ function form_save(): void {
 		foreach ($post as $key => $value) {
 			if (strpos($key, 'ds_enabled__') !== false) {
 				$ds_id                                 = substr($key, 12);
-				$used_data_sources .= ($ds_id != 0) ? "$ds_id," : '';
+
+				// ================= input validation =================
+				input_validate_input_number($ds_id);
+				// ====================================================
+
+				if ($ds_id != 0) {
+					$used_data_sources[] = $ds_id;
+				}
+
 				$ds_name                               = $defined_data_sources[$ds_id];
 				$ds_alias                              = 'ds_alias__' . $ds_id;
 				$ds_items[$ds_id]['id']                = $ds_id;
@@ -895,38 +903,22 @@ function form_save(): void {
 			}
 		}
 
-		if (!$used_data_sources) {
+		if (!cacti_sizeof($used_data_sources)) {
 			raise_message('reportit_templates__1');
 		} else {
 			// get the list of unused data sources
-			$sql = "SELECT id
-				FROM data_template_rrd
-				WHERE local_data_id = 0
-				AND data_template_id = {$template_data['data_template_id']}
-				AND id NOT IN (" . substr($used_data_sources,0,-1) . ')';
+			$unused_rows = reportit_get_unused_data_sources((int) $template_data['data_template_id'], $used_data_sources);
 
-			$unused_data_sources = db_custom_fetch_flat_string($sql);
+			if (cacti_sizeof($unused_rows)) {
+				$unused_data_sources = implode(',', array_column($unused_rows, 'id'));
+			}
 		}
 
 		// check if there are data sources unselected although they are used in one of the defined measurands.
 		if ($template_data['id'] != 0 && $unused_data_sources !== false) {
-			// get the list of unused data sources
-			$sql = "SELECT data_source_name
-				FROM data_template_rrd
-				WHERE local_data_id = 0
-				AND data_template_id = {$template_data['data_template_id']}
-				AND id NOT IN (" . substr($used_data_sources,0,-1) . ')';
+			$measurands = reportit_get_measurands_using_data_sources((int) $template_data['id'], array_column($unused_rows, 'data_source_name'));
 
-			$pattern = db_custom_fetch_flat_string($sql, '|');
-
-			$sql = "SELECT `abbreviation`
-				FROM plugin_reportit_measurands
-				WHERE `template_id` = {$template_data['id']}
-				AND `calc_formula` REGEXP '($pattern)'";
-
-			$measurands = db_custom_fetch_flat_string($sql, ', ');
-
-			if ($measurands !== false) {
+			if (cacti_sizeof($measurands)) {
 				raise_message('reportit_templates__2');
 			}
 		}
