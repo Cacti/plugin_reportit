@@ -229,14 +229,19 @@ if (!function_exists('html_escape')) {
 }
 
 if (!function_exists('__')) {
-	function __($text, $domain = '') {
-		return $text;
+	// Variadic like core: an optional trailing text domain, then sprintf args.
+	function __(string $text, mixed ...$args): string {
+		if ($args !== [] && in_array(end($args), ['reportit', 'cacti'], true)) {
+			array_pop($args);
+		}
+
+		return $args === [] ? $text : vsprintf($text, $args);
 	}
 }
 
 if (!function_exists('__esc')) {
-	function __esc($text, $domain = '') {
-		return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	function __esc(string $text, mixed ...$args): string {
+		return htmlspecialchars(__($text, ...$args), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }
 
