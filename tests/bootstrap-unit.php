@@ -99,6 +99,10 @@ if (!function_exists('db_execute_prepared')) {
 
 if (!function_exists('db_fetch_assoc')) {
 	function db_fetch_assoc($sql) {
+		if (isset($GLOBALS['__test_db_fetch_assoc']) && is_callable($GLOBALS['__test_db_fetch_assoc'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_assoc'], $sql);
+		}
+
 		return [];
 	}
 }
@@ -205,6 +209,10 @@ if (!function_exists('api_plugin_db_table_create')) {
 
 if (!function_exists('read_config_option')) {
 	function read_config_option($name, $force = false) {
+		if (isset($GLOBALS['__test_read_config_option']) && is_callable($GLOBALS['__test_read_config_option'])) {
+			return call_user_func($GLOBALS['__test_read_config_option'], $name);
+		}
+
 		return '';
 	}
 }
@@ -240,6 +248,12 @@ if (!function_exists('cacti_log')) {
 if (!function_exists('cacti_version_compare')) {
 	function cacti_version_compare(string $version1, string $version2, string $operator = '>'): bool {
 		return version_compare($version1, $version2, $operator);
+	}
+}
+
+if (!function_exists('cacti_count')) {
+	function cacti_count(mixed $array): int {
+		return is_countable($array) ? count($array) : 0;
 	}
 }
 

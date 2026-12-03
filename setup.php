@@ -738,7 +738,7 @@ function reportit_poller_bottom(): void {
 	require_once(CACTI_PATH_LIBRARY . '/reports.php');
 
 	$str   = '';
-	$ids   = '';
+	$ids   = [];
 	$cnt   = 0;
 	$start = microtime(true);
 
@@ -768,19 +768,19 @@ function reportit_poller_bottom(): void {
 			// take care that we really do NOT delete others tables
 			if (strpos($table['Name'], 'plugin_reportit_tmp_') !== false) {
 				$str .= $table['Name'] . ', ';
-				$ids .= ",'" . str_replace('plugin_reportit_tmp_', '', $table['Name']) . "'";
+				$ids[] = str_replace('plugin_reportit_tmp_', '', $table['Name']);
 				$cnt++;
 			}
 		}
 
 		if ($cnt > 0) {
-			$ids = substr($ids, 1);
-			$str = substr($str, 0, -2);
+			$str          = substr($str, 0, -2);
+			$placeholders = implode(',', array_fill(0, cacti_count($ids), '?'));
 
 			if (db_execute("DROP TABLE IF EXISTS $str") == 1) {
-				db_execute("DELETE FROM plugin_reportit_cache_reports WHERE `cache_id` IN ($ids)");
-				db_execute("DELETE FROM plugin_reportit_cache_variables WHERE `cache_id` IN ($ids)");
-				db_execute("DELETE FROM plugin_reportit_cache_measurands WHERE `cache_id` IN ($ids)");
+				db_execute_prepared("DELETE FROM plugin_reportit_cache_reports WHERE `cache_id` IN ($placeholders)", $ids);
+				db_execute_prepared("DELETE FROM plugin_reportit_cache_variables WHERE `cache_id` IN ($placeholders)", $ids);
+				db_execute_prepared("DELETE FROM plugin_reportit_cache_measurands WHERE `cache_id` IN ($placeholders)", $ids);
 
 				if ($cnt >= 5) {
 					db_execute('OPTIMIZE TABLE `plugin_reportit_cache_reports`');
