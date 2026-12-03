@@ -99,13 +99,27 @@ if (!function_exists('db_execute_prepared')) {
 
 if (!function_exists('db_fetch_assoc')) {
 	function db_fetch_assoc($sql) {
+		if (isset($GLOBALS['__test_db_fetch_assoc']) && is_callable($GLOBALS['__test_db_fetch_assoc'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_assoc'], $sql);
+		}
+
 		return [];
 	}
 }
 
+$GLOBALS['__test_db_fetch_assoc_return'] = [];
+
 if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = []) {
-		return [];
+		$GLOBALS['__test_db_calls'][] = ['fn' => 'db_fetch_assoc_prepared', 'sql' => $sql, 'params' => $params];
+
+		return $GLOBALS['__test_db_fetch_assoc_return'];
+	}
+}
+
+if (!function_exists('reportit_test_set_db_fetch_assoc_return')) {
+	function reportit_test_set_db_fetch_assoc_return($value) {
+		$GLOBALS['__test_db_fetch_assoc_return'] = $value;
 	}
 }
 
@@ -195,6 +209,10 @@ if (!function_exists('api_plugin_db_table_create')) {
 
 if (!function_exists('read_config_option')) {
 	function read_config_option($name, $force = false) {
+		if (isset($GLOBALS['__test_read_config_option']) && is_callable($GLOBALS['__test_read_config_option'])) {
+			return call_user_func($GLOBALS['__test_read_config_option'], $name);
+		}
+
 		return '';
 	}
 }
@@ -211,14 +229,19 @@ if (!function_exists('html_escape')) {
 }
 
 if (!function_exists('__')) {
-	function __($text, $domain = '') {
-		return $text;
+	// Variadic like core: an optional trailing text domain, then sprintf args.
+	function __(string $text, mixed ...$args): string {
+		if ($args !== [] && in_array(end($args), ['reportit', 'cacti'], true)) {
+			array_pop($args);
+		}
+
+		return $args === [] ? $text : vsprintf($text, $args);
 	}
 }
 
 if (!function_exists('__esc')) {
-	function __esc($text, $domain = '') {
-		return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	function __esc(string $text, mixed ...$args): string {
+		return htmlspecialchars(__($text, ...$args), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }
 
@@ -230,6 +253,12 @@ if (!function_exists('cacti_log')) {
 if (!function_exists('cacti_version_compare')) {
 	function cacti_version_compare(string $version1, string $version2, string $operator = '>'): bool {
 		return version_compare($version1, $version2, $operator);
+	}
+}
+
+if (!function_exists('cacti_count')) {
+	function cacti_count(mixed $array): int {
+		return is_countable($array) ? count($array) : 0;
 	}
 }
 

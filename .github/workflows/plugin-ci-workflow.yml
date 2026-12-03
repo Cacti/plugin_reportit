@@ -38,6 +38,13 @@ env:
   # reportit's INFO declares compat = 1.3.0 and support for Cacti 1.2.x has been
   # dropped (see CHANGELOG.md), so CI tracks the develop branch instead.
   CACTI: develop
+  # Where the end-to-end tests reach the Cacti web server and its database
+  REPORTIT_E2E_SCHEME: http
+  REPORTIT_E2E_HOST: 127.0.0.1:8080
+  REPORTIT_E2E_DB_HOST: 127.0.0.1
+  REPORTIT_E2E_DB_NAME: cacti
+  REPORTIT_E2E_DB_USER: cactiuser
+  REPORTIT_E2E_DB_PASS: cactiuser
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -201,7 +208,43 @@ jobs:
     - name: Set expected Cacti version for unit tests
       run: echo -n "${{ env.CACTI }}" | sudo tee ${{ github.workspace }}/cacti/plugins/reportit/tests/.cacti-version > /dev/null
 
+    # The installer runs as root and leaves cacti.log owned by root; the tests
+    # restore the log after provoking a validation error, so the runner needs
+    # write access.
+    - name: Make the Cacti log writable for the tests
+      run: |
+        sudo chown -R www-data:runner ${{ github.workspace }}/cacti/log
+        sudo find ${{ github.workspace }}/cacti/log -type d -exec chmod 775 {} \;
+        sudo find ${{ github.workspace }}/cacti/log -type f -exec chmod 664 {} \;
+
+    # The end-to-end tests send real requests to templates.php and
+    # reportit.php, so serve the installed Cacti with PHP's built-in server as
+    # the web user.
+    - name: Serve Cacti for the end-to-end tests
+      run: |
+        p="${{ github.workspace }}"
+        while [ "$p" != "/" ]; do
+          sudo chmod o+x "$p" || true
+          p=$(dirname "$p")
+        done
+
+        cd ${{ github.workspace }}/cacti
+        sudo sed -i "s#^\$url_path = .*#\$url_path = '/';#" include/config.php
+        sudo -u www-data nohup php -S "$REPORTIT_E2E_HOST" -t ${{ github.workspace }}/cacti > "${{ runner.temp }}/cacti-web.log" 2>&1 &
+
+        for i in $(seq 1 30); do
+          if curl -s -o /dev/null --max-time 2 "$REPORTIT_E2E_SCHEME://$REPORTIT_E2E_HOST/index.php"; then
+            exit 0
+          fi
+          sleep 1
+        done
+
+        cat "${{ runner.temp }}/cacti-web.log"
+        exit 1
+
     - name: Run Pest Unit Tests
+      env:
+        REPORTIT_E2E_CACTI: ${{ github.workspace }}/cacti
       run: |
         cd ${{ github.workspace }}/cacti
         "$CACTI_PEST_BIN" --configuration=plugins/reportit/phpunit.xml \

@@ -166,7 +166,7 @@ function git_capture_line($command) {
  * @param array  $keywords Map of i18n keyword to contributing argument
  *                         positions.
  *
- * @return array<int, string> Canonical "keyword\x1farg...\x1farg" entries, one
+ * @return array<int, string> Canonical "shape\x1farg...\x1farg" entries, one
  *                            per qualifying i18n call.
  */
 function collect_strings($ref, $keywords) {
@@ -325,11 +325,34 @@ function extract_calls($code, $keywords) {
 		}
 
 		if ($ok) {
-			$calls[] = $token[1] . "\x1f" . implode("\x1f", $parts);
+			$calls[] = entry_shape($token[1]) . "\x1f" . implode("\x1f", $parts);
 		}
 	}
 
 	return $calls;
+}
+
+/**
+ * The pot entry shape a keyword produces. xgettext emits the same entry for
+ * helpers that only differ in escaping or wrapping (e.g. __('x') and
+ * __esc('x') both yield msgid "x"), so swapping one for the other must not be
+ * treated as a translatable-string change.
+ *
+ * @param string $keyword i18n keyword.
+ *
+ * @return string One of msgid, msgid_plural, msgctxt, msgctxt_plural.
+ */
+function entry_shape($keyword) {
+	$shapes = [
+		'__n'      => 'msgid_plural',
+		'__esc_n'  => 'msgid_plural',
+		'__x'      => 'msgctxt',
+		'__esc_x'  => 'msgctxt',
+		'__xn'     => 'msgctxt_plural',
+		'__esc_xn' => 'msgctxt_plural',
+	];
+
+	return isset($shapes[$keyword]) ? $shapes[$keyword] : 'msgid';
 }
 
 /**
@@ -608,7 +631,7 @@ function pot_updated($base_commit, $pot_path) {
  * Print a labelled, de-duplicated list of decoded i18n entries for diagnostics.
  *
  * @param string             $label   Human-readable heading.
- * @param array<int, string> $entries Canonical "keyword\x1farg..." entries.
+ * @param array<int, string> $entries Canonical "shape\x1farg..." entries.
  *
  * @return void
  */

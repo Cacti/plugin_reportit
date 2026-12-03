@@ -347,6 +347,55 @@ function db_custom_fetch_flat_string(string $sql, string $delimiter = ','): stri
 }
 
 /**
+ * Returns the data source rows of a data template that a report template
+ * does not use. Every value is bound, so the ids of the selected data sources
+ * never become part of the SQL text.
+ *
+ * @param  int   $data_template_id The Cacti data template id.
+ * @param  array $used_ids         The ids of the selected data_template_rrd rows.
+ * @return array The unused rows, each with the keys 'id' and 'data_source_name'.
+ */
+function reportit_get_unused_data_sources(int $data_template_id, array $used_ids): array {
+	$sql    = 'SELECT id, data_source_name
+		FROM data_template_rrd
+		WHERE local_data_id = 0
+		AND data_template_id = ?';
+	$params = [$data_template_id];
+
+	if (cacti_sizeof($used_ids)) {
+		$sql .= ' AND id NOT IN (' . implode(',', array_fill(0, cacti_sizeof($used_ids), '?')) . ')';
+
+		foreach ($used_ids as $used_id) {
+			$params[] = $used_id;
+		}
+	}
+
+	$rows = db_fetch_assoc_prepared($sql, $params);
+
+	return is_array($rows) ? $rows : [];
+}
+
+/**
+ * Returns the abbreviations of the measurands of a report template whose
+ * calculation formula mentions one of the given data source names. The names
+ * are joined into one regular expression exactly as the formula check did
+ * before, but are bound instead of being placed in the SQL text.
+ *
+ * @param  int   $template_id The report template id.
+ * @param  array $names       The data source names to look for.
+ * @return array The abbreviations of the affected measurands.
+ */
+function reportit_get_measurands_using_data_sources(int $template_id, array $names): array {
+	$rows = db_fetch_assoc_prepared('SELECT `abbreviation`
+		FROM plugin_reportit_measurands
+		WHERE `template_id` = ?
+		AND `calc_formula` REGEXP ?',
+		[$template_id, '(' . implode('|', $names) . ')']);
+
+	return is_array($rows) ? array_column($rows, 'abbreviation') : [];
+}
+
+/**
  * Resolves a named preset timespan (e.g. 'Today', 'Last 7 Days', 'Last
  * Week (Sun - Sat)') plus a presentation mode into concrete start/end
  * dates relative to the current date, optionally computed in GMT.

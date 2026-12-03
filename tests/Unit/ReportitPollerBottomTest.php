@@ -1,0 +1,123 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * reportit_poller_bottom() drops the expired temporary report tables and
+ * deletes their cache rows. The cache ids come from table names, so they
+ * must reach the database as bound parameters, one placeholder per id.
+ */
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../setup.php';
+
+	// The hook only needs the two core files it requires to exist.
+	$library = sys_get_temp_dir() . '/reportit-poller-bottom-lib-' . getmypid();
+
+	if (!is_dir($library)) {
+		mkdir($library);
+		touch($library . '/api_scheduler.php');
+		touch($library . '/reports.php');
+	}
+
+	if (!defined('CACTI_PATH_LIBRARY')) {
+		define('CACTI_PATH_LIBRARY', $library);
+	}
+
+	if (!function_exists('reports_log')) {
+		function reports_log($message, $force = false, $type = '', $level = 0) {
+		}
+	}
+
+	if (!function_exists('exec_background')) {
+		function exec_background($command, $args = '') {
+		}
+	}
+});
+
+beforeEach(function () {
+	$GLOBALS['__test_db_calls'] = [];
+
+	$GLOBALS['__test_read_config_option'] = fn ($name) => $name === 'reportit_lastrun' ? '1' : '';
+});
+
+afterEach(function () {
+	$GLOBALS['__test_db_fetch_assoc']     = null;
+	$GLOBALS['__test_read_config_option'] = null;
+});
+
+function reportit_test_expired_tables(array $names): void {
+	$GLOBALS['__test_db_fetch_assoc'] = function ($sql) use ($names) {
+		if (strpos($sql, 'SHOW TABLE STATUS') === false) {
+			return [];
+		}
+
+		return array_map(fn ($name) => ['Name' => $name], $names);
+	};
+}
+
+function reportit_test_cache_deletes(): array {
+	return array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared'));
+}
+
+describe('reportit_poller_bottom cache cleanup', function () {
+	it('deletes the cache rows of every expired table through bound ids', function () {
+		reportit_test_expired_tables(['plugin_reportit_tmp_12', 'plugin_reportit_tmp_ab', 'plugin_reportit_tmp_7']);
+
+		reportit_poller_bottom();
+
+		$ids = ['12', 'ab', '7'];
+
+		expect(array_map(fn ($call) => [$call['sql'], $call['params']], reportit_test_cache_deletes()))->toBe([
+			['DELETE FROM plugin_reportit_cache_reports WHERE `cache_id` IN (?,?,?)', $ids],
+			['DELETE FROM plugin_reportit_cache_variables WHERE `cache_id` IN (?,?,?)', $ids],
+			['DELETE FROM plugin_reportit_cache_measurands WHERE `cache_id` IN (?,?,?)', $ids],
+		]);
+
+		$drops = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'DROP TABLE') !== false));
+
+		expect($drops)->toHaveCount(1)
+			->and($drops[0]['sql'])->toBe('DROP TABLE IF EXISTS plugin_reportit_tmp_12, plugin_reportit_tmp_ab, plugin_reportit_tmp_7');
+	});
+
+	it('binds an id that looks like SQL instead of executing it', function () {
+		reportit_test_expired_tables(["plugin_reportit_tmp_1') OR ('1'='1"]);
+
+		reportit_poller_bottom();
+
+		expect(reportit_test_cache_deletes())->toHaveCount(3);
+
+		foreach (reportit_test_cache_deletes() as $call) {
+			expect($call['sql'])->toEndWith('IN (?)')
+				->and($call['params'])->toBe(["1') OR ('1'='1"]);
+		}
+	});
+
+	it('uses a single placeholder for a single expired table', function () {
+		reportit_test_expired_tables(['plugin_reportit_tmp_3']);
+
+		reportit_poller_bottom();
+
+		expect(reportit_test_cache_deletes()[0]['sql'])->toBe('DELETE FROM plugin_reportit_cache_reports WHERE `cache_id` IN (?)')
+			->and(reportit_test_cache_deletes()[0]['params'])->toBe(['3']);
+	});
+
+	it('ignores tables that are not report temporaries', function () {
+		reportit_test_expired_tables(['plugin_reportit_other', 'unrelated']);
+
+		reportit_poller_bottom();
+
+		expect($GLOBALS['__test_db_calls'])->toBeEmpty();
+	});
+
+	it('runs no statement when there is nothing to expire', function () {
+		reportit_test_expired_tables([]);
+
+		reportit_poller_bottom();
+
+		expect($GLOBALS['__test_db_calls'])->toBeEmpty();
+	});
+});

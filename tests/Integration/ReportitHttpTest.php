@@ -1,0 +1,622 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * tests/ ships inside the plugin directory, so this file must do nothing when
+ * a web server is asked for it, or when PHP runs it outside the test runner.
+ * It reads no request data and takes every setting from the environment.
+ */
+if (!function_exists('beforeAll')) {
+	if (PHP_SAPI !== 'cli') {
+		http_response_code(404);
+	}
+
+	exit;
+}
+
+/*
+ * Database and end-to-end coverage of the report template save and the
+ * confirmation pages against a running Cacti with this plugin installed: the
+ * data source helpers run through Cacti's CLI bootstrap against the real
+ * database, and real logins, CSRF tokens and requests to templates.php and
+ * reportit.php. Skipped unless these environment variables are set:
+ *
+ *   REPORTIT_E2E_HOST     host and port the web server listens on
+ *   REPORTIT_E2E_SCHEME   scheme for that host, defaults to http
+ *   REPORTIT_E2E_DB_HOST  database host
+ *   REPORTIT_E2E_DB_NAME  database name
+ *   REPORTIT_E2E_DB_USER  database user
+ *   REPORTIT_E2E_DB_PASS  database password
+ *   REPORTIT_E2E_CACTI    Cacti root directory; defaults to two levels above
+ *                         the plugin
+ *
+ * The test creates local users named e2e_reportit_*, templates, reports and
+ * data source rows named e2e-reportit-* or rit_e2e_*, and removes them again.
+ * Do not run it against a production installation.
+ */
+
+const REPORTIT_E2E_PASS = 'e2e-pass-1';
+
+/*
+ * Realm ids in user_auth_realm. The plugin realm id is 100 plus its row in
+ * plugin_realms.
+ */
+const REPORTIT_E2E_REALM_CONSOLE = 8;
+
+/*
+ * The data template the fixture data sources belong to. It does not need a
+ * data_template row: the save only reads data_template_rrd.
+ */
+const REPORTIT_E2E_DATA_TEMPLATE = 999001;
+
+/**
+ * Reads the environment configuration for the end-to-end tests.
+ *
+ * @return array<string, string>|null The settings, or null when the stack is not configured.
+ */
+function reportit_e2e_config(): ?array {
+	$host = getenv('REPORTIT_E2E_HOST');
+	$db   = getenv('REPORTIT_E2E_DB_NAME');
+
+	if ($host === false || $host === '' || $db === false || $db === '') {
+		return null;
+	}
+
+	return [
+		'base'  => (getenv('REPORTIT_E2E_SCHEME') ?: 'http') . '://' . $host,
+		'dsn'   => 'mysql:host=' . (getenv('REPORTIT_E2E_DB_HOST') ?: '127.0.0.1') . ';dbname=' . $db,
+		'user'  => (string) getenv('REPORTIT_E2E_DB_USER'),
+		'pass'  => (string) getenv('REPORTIT_E2E_DB_PASS'),
+		'cacti' => getenv('REPORTIT_E2E_CACTI') ?: dirname(__DIR__, 4),
+	];
+}
+
+/**
+ * Minimal cookie-keeping HTTP client; redirects are reported, not followed.
+ */
+final class ReportitE2eClient {
+	/** @var array<string, string> */
+	private array $cookies = [];
+
+	private string $base;
+
+	public function __construct(string $base) {
+		$this->base = $base;
+	}
+
+	/**
+	 * @param array<string, mixed> $fields
+	 *
+	 * @return array{status: int, location: string, body: string}
+	 */
+	public function request(string $method, string $path, array $fields = []): array {
+		$header = "User-Agent: reportit-e2e\r\n";
+
+		foreach ($this->cookies as $name => $value) {
+			$header .= "Cookie: $name=$value\r\n";
+		}
+
+		$http = [
+			'method'          => $method,
+			'ignore_errors'   => true,
+			'follow_location' => 0,
+			'timeout'         => 120,
+		];
+
+		if ($method === 'POST') {
+			$header .= "Content-Type: application/x-www-form-urlencoded\r\n";
+			$http['content'] = http_build_query($fields);
+		}
+
+		$http['header'] = $header;
+
+		$body = file_get_contents($this->base . $path, false, stream_context_create(['http' => $http]));
+
+		$status   = 0;
+		$location = '';
+
+		foreach ($http_response_header ?? [] as $line) {
+			if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m)) {
+				$status = (int) $m[1];
+			} elseif (stripos($line, 'Location:') === 0) {
+				$location = trim(substr($line, 9));
+			} elseif (stripos($line, 'Set-Cookie:') === 0 && preg_match('/^Set-Cookie:\s*([^=;\s]+)=([^;]*)/i', $line, $m)) {
+				$this->cookies[$m[1]] = $m[2];
+			}
+		}
+
+		return ['status' => $status, 'location' => $location, 'body' => (string) $body];
+	}
+
+	public function login(string $user, string $pass): bool {
+		$page = $this->request('GET', '/index.php');
+
+		if (!preg_match('/name=.__csrf_magic. value="([^"]+)"/', $page['body'], $m)) {
+			return false;
+		}
+
+		$result = $this->request('POST', '/index.php', [
+			'__csrf_magic'   => $m[1],
+			'action'         => 'login',
+			'login_username' => $user,
+			'login_password' => $pass,
+		]);
+
+		return $result['status'] === 302;
+	}
+
+	/**
+	 * Sends a POST carrying a valid CSRF token taken from the same page.
+	 *
+	 * @param array<string, mixed> $fields
+	 *
+	 * @return array{status: int, location: string, body: string}
+	 */
+	public function post(string $path, array $fields): array {
+		$page = $this->request('GET', $path);
+
+		preg_match('/csrfMagicToken\s*=\s*[\'"]([^\'"]+)[\'"]/', $page['body'], $m);
+
+		$fields['__csrf_magic'] = $m[1] ?? '';
+
+		return $this->request('POST', $path, $fields);
+	}
+}
+
+function reportit_e2e_db(): PDO {
+	static $pdo = null;
+
+	if ($pdo === null) {
+		$config = reportit_e2e_config();
+
+		$pdo = new PDO($config['dsn'], $config['user'], $config['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	}
+
+	return $pdo;
+}
+
+/**
+ * @param array<int, mixed> $params
+ *
+ * @return mixed
+ */
+function reportit_e2e_cell(string $sql, array $params = []) {
+	$stmt = reportit_e2e_db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetchColumn();
+}
+
+/**
+ * @param array<int, mixed> $params
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function reportit_e2e_rows(string $sql, array $params = []): array {
+	$stmt = reportit_e2e_db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * @param array<int, mixed> $params
+ */
+function reportit_e2e_exec(string $sql, array $params = []): void {
+	reportit_e2e_db()->prepare($sql)->execute($params);
+}
+
+function reportit_e2e_realm(string $file): int {
+	return 100 + (int) reportit_e2e_cell('SELECT id FROM plugin_realms WHERE plugin = ? AND file = ?', ['reportit', $file]);
+}
+
+/**
+ * Creates (or recreates) a local user with exactly the given realms.
+ *
+ * @param int[] $realms
+ */
+function reportit_e2e_make_user(string $name, array $realms): int {
+	reportit_e2e_drop_user($name);
+
+	reportit_e2e_exec(
+		'INSERT INTO user_auth (username, password, realm, full_name, must_change_password, enabled, login_opts) VALUES (?, ?, 0, ?, ?, ?, 1)',
+		[$name, password_hash(REPORTIT_E2E_PASS, PASSWORD_DEFAULT), $name, '', 'on']
+	);
+
+	$id = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', [$name]);
+
+	foreach ($realms as $realm) {
+		reportit_e2e_exec('INSERT INTO user_auth_realm (user_id, realm_id) VALUES (?, ?)', [$id, $realm]);
+	}
+
+	return $id;
+}
+
+function reportit_e2e_drop_user(string $name): void {
+	$id = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', [$name]);
+
+	if ($id === 0) {
+		return;
+	}
+
+	foreach (['user_auth_realm', 'user_auth_perms', 'settings_user'] as $table) {
+		reportit_e2e_exec("DELETE FROM $table WHERE user_id = ?", [$id]);
+	}
+
+	reportit_e2e_exec('DELETE FROM user_auth WHERE id = ?', [$id]);
+}
+
+/**
+ * Creates the two data sources of the fixture data template.
+ *
+ * @return array<string, int> data source ids keyed by data source name
+ */
+function reportit_e2e_make_data_sources(): array {
+	$ids = [];
+
+	foreach (['rit_e2e_in', 'rit_e2e_out'] as $name) {
+		reportit_e2e_exec('INSERT INTO data_template_rrd (local_data_id, data_template_id, data_source_name) VALUES (0, ?, ?)', [REPORTIT_E2E_DATA_TEMPLATE, $name]);
+
+		$ids[$name] = (int) reportit_e2e_cell('SELECT MAX(id) FROM data_template_rrd WHERE data_template_id = ? AND data_source_name = ?', [REPORTIT_E2E_DATA_TEMPLATE, $name]);
+	}
+
+	return $ids;
+}
+
+/**
+ * Creates a report template that uses both data sources and one measurand
+ * whose formula reads the "out" data source.
+ *
+ * @param array<string, int> $sources
+ */
+function reportit_e2e_make_template(string $name, array $sources, string $formula = '|rit_e2e_out|*8'): int {
+	reportit_e2e_exec(
+		'INSERT INTO plugin_reportit_templates (name, author, version, description, data_template_id, locked, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)',
+		[$name, 'e2e', '1.0', $name, REPORTIT_E2E_DATA_TEMPLATE, '', 'on']
+	);
+
+	$id = (int) reportit_e2e_cell('SELECT MAX(id) FROM plugin_reportit_templates WHERE name = ?', [$name]);
+
+	foreach ($sources as $source => $source_id) {
+		reportit_e2e_exec(
+			'INSERT INTO plugin_reportit_data_source_items (id, template_id, data_template_id, data_source_name, data_source_alias) VALUES (?, ?, ?, ?, ?)',
+			[$source_id, $id, REPORTIT_E2E_DATA_TEMPLATE, $source, '']
+		);
+	}
+
+	reportit_e2e_exec(
+		'INSERT INTO plugin_reportit_measurands (template_id, name, abbreviation, calc_formula, unit) VALUES (?, ?, ?, ?, ?)',
+		[$id, 'e2e-reportit-measurand', 'e2eavg', $formula, 'bit']
+	);
+
+	return $id;
+}
+
+function reportit_e2e_make_report(string $name, int $user_id, int $template_id): int {
+	reportit_e2e_exec('INSERT INTO plugin_reportit_reports (user_id, name, template_id, state) VALUES (?, ?, ?, 0)', [$user_id, $name, $template_id]);
+
+	return (int) reportit_e2e_cell('SELECT MAX(id) FROM plugin_reportit_reports WHERE name = ?', [$name]);
+}
+
+function reportit_e2e_cleanup(): void {
+	reportit_e2e_exec("DELETE FROM plugin_reportit_variables WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
+	reportit_e2e_exec("DELETE FROM plugin_reportit_data_source_items WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
+	reportit_e2e_exec("DELETE FROM plugin_reportit_measurands WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
+	reportit_e2e_exec("DELETE FROM plugin_reportit_reports WHERE name LIKE 'e2e-reportit%'");
+	reportit_e2e_exec("DELETE FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%'");
+	reportit_e2e_exec('DELETE FROM data_template_rrd WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
+}
+
+/**
+ * Returns the logged-in client for a fixture user, logging in on first use.
+ */
+function reportit_e2e_client(string $user): ReportitE2eClient {
+	static $clients = [];
+
+	if (!isset($clients[$user])) {
+		$client = new ReportitE2eClient(reportit_e2e_config()['base']);
+
+		expect($client->login($user, REPORTIT_E2E_PASS))->toBeTrue("login as $user failed");
+
+		$clients[$user] = $client;
+	}
+
+	return $clients[$user];
+}
+
+/**
+ * Runs the data source helpers through the real Cacti CLI bootstrap.
+ *
+ * @param array<string, mixed> $args
+ *
+ * @return array{status: int, output: string, json: array<string, mixed>|null}
+ */
+function reportit_e2e_cli(array $args): array {
+	$script = reportit_e2e_config()['cacti'] . '/plugins/reportit/tests/Integration/data_sources_cli.php';
+	$output = [];
+	$status = 0;
+
+	exec(escapeshellarg(PHP_BINARY) . ' -q ' . escapeshellarg($script) . ' ' . escapeshellarg((string) json_encode($args)) . ' 2>&1', $output, $status);
+
+	$text = implode("\n", $output);
+
+	return ['status' => $status, 'output' => $text, 'json' => json_decode($text, true)];
+}
+
+function reportit_e2e_log_size(): ?int {
+	$log = reportit_e2e_config()['cacti'] . '/log/cacti.log';
+
+	return (is_file($log) && is_writable($log)) ? (int) filesize($log) : null;
+}
+
+/**
+ * The fields a browser posts when it saves a report template.
+ *
+ * @param array<string, int> $enabled data source ids to mark as selected, keyed by data source name
+ *
+ * @return array<string, mixed>
+ */
+function reportit_e2e_template_form(int $template_id, string $name, array $enabled): array {
+	$fields = [
+		'action'                  => 'save',
+		'save_component_template' => '1',
+		'id'                      => (string) $template_id,
+		'name'                    => $name,
+		'author'                  => 'e2e',
+		'version'                 => '1.0',
+		'description'             => $name,
+		'pre_filter'              => '',
+		'data_template_id'        => (string) REPORTIT_E2E_DATA_TEMPLATE,
+		'enabled'                 => 'on',
+	];
+
+	foreach ($enabled as $source_id) {
+		$fields['ds_enabled__' . $source_id] = 'on';
+		$fields['ds_alias__' . $source_id]   = '';
+	}
+
+	return $fields;
+}
+
+beforeAll(function () {
+	if (reportit_e2e_config() === null) {
+		return;
+	}
+
+	$console   = REPORTIT_E2E_REALM_CONSOLE;
+	$templates = reportit_e2e_realm('templates.php');
+	$reports   = reportit_e2e_realm('reportit.php,view.php');
+
+	reportit_e2e_make_user('e2e_reportit_admin', [$console, $templates, $reports]);
+	reportit_e2e_make_user('e2e_reportit_console', [$console]);
+});
+
+afterAll(function () {
+	if (reportit_e2e_config() === null) {
+		return;
+	}
+
+	reportit_e2e_cleanup();
+	reportit_e2e_drop_user('e2e_reportit_admin');
+	reportit_e2e_drop_user('e2e_reportit_console');
+});
+
+beforeEach(function () {
+	if (reportit_e2e_config() === null) {
+		$this->markTestSkipped('Set REPORTIT_E2E_HOST and REPORTIT_E2E_DB_NAME to run the end-to-end tests.');
+	}
+
+	reportit_e2e_cleanup();
+
+	$this->sources = reportit_e2e_make_data_sources();
+	$this->log     = reportit_e2e_log_size();
+});
+
+afterEach(function () {
+	if (reportit_e2e_config() === null || $this->log === null) {
+		return;
+	}
+
+	// The validation tests make core log a backtrace on purpose.
+	$handle = fopen(reportit_e2e_config()['cacti'] . '/log/cacti.log', 'r+');
+
+	if ($handle !== false) {
+		ftruncate($handle, $this->log);
+		fclose($handle);
+	}
+});
+
+describe('data source helpers against the database', function () {
+	it('returns the data sources that are not selected', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-helpers', $this->sources);
+
+		$run = reportit_e2e_cli([
+			'data_template_id' => REPORTIT_E2E_DATA_TEMPLATE,
+			'template_id'      => $template,
+			'used_ids'         => [(string) $this->sources['rit_e2e_in']],
+			'names'            => ['rit_e2e_out'],
+		]);
+
+		expect($run['json']['unused'])->toBe([['id' => $this->sources['rit_e2e_out'], 'data_source_name' => 'rit_e2e_out']], $run['output']);
+		expect($run['json']['measurands'])->toBe(['e2eavg']);
+	});
+
+	it('treats a used id that looks like SQL as a value', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-helpers', $this->sources);
+		$payload  = $this->sources['rit_e2e_in'] . ') OR (1=1';
+
+		$run = reportit_e2e_cli([
+			'data_template_id' => REPORTIT_E2E_DATA_TEMPLATE,
+			'template_id'      => $template,
+			'used_ids'         => [$payload],
+			'names'            => [],
+		]);
+
+		// The bound value only ever excludes the one data source it starts with.
+		expect(array_column($run['json']['unused'], 'data_source_name'))->toBe(['rit_e2e_out'], $run['output']);
+	});
+
+	it('matches a data source name with quotes literally', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-helpers', $this->sources, "|in'out|*8");
+
+		$run = reportit_e2e_cli([
+			'data_template_id' => REPORTIT_E2E_DATA_TEMPLATE,
+			'template_id'      => $template,
+			'used_ids'         => [],
+			'names'            => ["in'out", "x' OR '1'='1"],
+		]);
+
+		expect($run['json']['measurands'])->toBe(['e2eavg'], $run['output']);
+
+		$run = reportit_e2e_cli([
+			'data_template_id' => REPORTIT_E2E_DATA_TEMPLATE,
+			'template_id'      => $template,
+			'used_ids'         => [],
+			'names'            => ["x' OR '1'='1"],
+		]);
+
+		expect($run['json']['measurands'])->toBe([], $run['output']);
+	});
+});
+
+describe('saving a report template', function () {
+	it('saves a template when every used data source stays selected', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-save', $this->sources);
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/templates.php?action=template_edit&id=' . $template, reportit_e2e_template_form($template, 'e2e-reportit-saved', $this->sources));
+
+		expect($result['status'])->toBe(302);
+		expect(reportit_e2e_cell('SELECT name FROM plugin_reportit_templates WHERE id = ?', [$template]))->toBe('e2e-reportit-saved');
+	});
+
+	it('removes the items of an unselected data source that no measurand uses', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-save', $this->sources, '|rit_e2e_in|*8');
+		$fields   = reportit_e2e_template_form($template, 'e2e-reportit-saved', ['rit_e2e_in' => $this->sources['rit_e2e_in']]);
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/templates.php?action=template_edit&id=' . $template, $fields);
+
+		expect($result['status'])->toBe(302);
+		expect(reportit_e2e_cell('SELECT name FROM plugin_reportit_templates WHERE id = ?', [$template]))->toBe('e2e-reportit-saved');
+		expect(array_map('intval', array_column(reportit_e2e_rows('SELECT id FROM plugin_reportit_data_source_items WHERE template_id = ?', [$template]), 'id')))->toBe([$this->sources['rit_e2e_in']]);
+	});
+
+	it('reports an unselected data source that a measurand formula uses', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-save', $this->sources);
+		$fields   = reportit_e2e_template_form($template, 'e2e-reportit-flagged', ['rit_e2e_in' => $this->sources['rit_e2e_in']]);
+		$client   = reportit_e2e_client('e2e_reportit_admin');
+
+		$result = $client->post('/plugins/reportit/templates.php?action=template_edit&id=' . $template, $fields);
+
+		expect($result['status'])->toBe(302);
+
+		// The message is queued in the session and shown by the next page.
+		$next = $client->request('GET', '/plugins/reportit/templates.php?action=template_edit&tab=general&id=' . $template);
+
+		expect($next['body'])->toContain('Unselected data source items are still in use');
+	});
+
+	it('does not report an unselected data source that no measurand uses', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-save', $this->sources, '|rit_e2e_in|*8');
+		$fields   = reportit_e2e_template_form($template, 'e2e-reportit-clean', ['rit_e2e_in' => $this->sources['rit_e2e_in']]);
+		$client   = reportit_e2e_client('e2e_reportit_admin');
+
+		$client->post('/plugins/reportit/templates.php?action=template_edit&id=' . $template, $fields);
+
+		$next = $client->request('GET', '/plugins/reportit/templates.php?action=template_edit&tab=general&id=' . $template);
+
+		expect($next['body'])->not->toContain('Unselected data source items are still in use');
+	});
+
+	it('stops on a data source key that is not a number', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-save', $this->sources);
+		$fields   = reportit_e2e_template_form($template, 'e2e-reportit-injected', $this->sources);
+
+		$fields['ds_enabled__' . $this->sources['rit_e2e_in'] . ') OR (1=1'] = 'on';
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/templates.php?action=template_edit&id=' . $template, $fields);
+
+		expect($result['body'])->toContain('Validation error for variable');
+		expect(reportit_e2e_cell('SELECT name FROM plugin_reportit_templates WHERE id = ?', [$template]))->toBe('e2e-reportit-save');
+		expect((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_data_source_items WHERE template_id = ?', [$template]))->toBe(2);
+	});
+
+	it('refuses the save to a user without the template realm', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-save', $this->sources);
+
+		$result = reportit_e2e_client('e2e_reportit_console')->post('/plugins/reportit/templates.php?action=template_edit&id=' . $template, reportit_e2e_template_form($template, 'e2e-reportit-denied', $this->sources));
+
+		expect($result['body'])->not->toContain('e2e-reportit-denied');
+		expect(reportit_e2e_cell('SELECT name FROM plugin_reportit_templates WHERE id = ?', [$template]))->toBe('e2e-reportit-save');
+	});
+});
+
+describe('the confirmation pages', function () {
+	it('escapes a template name on the template delete page', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-<b id=tpl-x>name</b>', $this->sources);
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/templates.php', [
+			'action'            => 'actions',
+			'tab'               => 'general',
+			'drp_action'        => '1',
+			'chk_' . $template  => 'on',
+		]);
+
+		expect($result['body'])->toContain('e2e-reportit-&lt;b id=tpl-x&gt;name&lt;/b&gt;')
+			->not->toContain('<b id=tpl-x>');
+	});
+
+	it('escapes variable names', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-names', $this->sources);
+
+		reportit_e2e_exec('INSERT INTO plugin_reportit_variables (template_id, name, abbreviation) VALUES (?, ?, ?)', [$template, 'e2e-reportit-<s id=var-x>v</s>', 'e2evar']);
+
+		$variable = (int) reportit_e2e_cell('SELECT MAX(id) FROM plugin_reportit_variables WHERE template_id = ?', [$template]);
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/templates.php', [
+			'action'            => 'actions',
+			'tab'               => 'variables',
+			'id'                => (string) $template,
+			'drp_action'        => '1',
+			'chk_' . $variable  => 'on',
+		]);
+
+		expect($result['body'])->toContain('e2e-reportit-&lt;s id=var-x&gt;v&lt;/s&gt;')
+			->not->toContain('<s id=var-x>');
+	});
+
+	it('stops on a drp_action that is not a number instead of echoing it', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-action', $this->sources);
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/templates.php', [
+			'action'            => 'actions',
+			'tab'               => 'general',
+			'drp_action'        => "1'><i id=drp-x>",
+			'chk_' . $template  => 'on',
+		]);
+
+		expect($result['body'])->toContain('Validation error for variable')
+			->not->toContain('<i id=drp-x>');
+	});
+
+	it('escapes a report name on the report action page', function () {
+		$template = reportit_e2e_make_template('e2e-reportit-reports', $this->sources);
+		$owner    = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_admin']);
+		$report   = reportit_e2e_make_report('e2e-reportit-<b id=rpt-x>r</b>', $owner, $template);
+
+		$result = reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/reportit.php', [
+			'action'          => 'actions',
+			'tab'             => 'general',
+			'drp_action'      => '2',
+			'chk_' . $report  => 'on',
+		]);
+
+		expect($result['body'])->toContain('e2e-reportit-&lt;b id=rpt-x&gt;r&lt;/b&gt;')
+			->not->toContain('<b id=rpt-x>');
+	});
+});
