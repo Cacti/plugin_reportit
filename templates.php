@@ -1281,6 +1281,10 @@ function templates_general(int $id): void {
 function form_actions(): void {
 	global $template_actions, $variable_actions, $measurand_actions;
 
+	// ================= input validation =================
+	get_filter_request_var('drp_action');
+	// ====================================================
+
 	if (get_nfilter_request_var('tab') == 'general') {
 		if (isset_request_var('selected_items')) {
 			$selected_items = sanitize_unserialize_selected_items(get_request_var('selected_items'));
@@ -1469,7 +1473,7 @@ function form_actions(): void {
 					$template['name'] = $template['description'];
 				}
 
-				$template_identifier           = "<a href='templates.php?action=template_edit&tab=general&id={$id}'>{$template['name']}</a>";
+				$template_identifier           = "<a href='templates.php?action=template_edit&tab=general&id={$id}'>" . html_escape($template['name']) . '</a>';
 				$ds_list[$template_identifier] = [];
 
 				// Fetch all descriptions of reports attached to this template
@@ -1677,7 +1681,7 @@ function form_actions(): void {
 					print '<div class="itemlist"><ul>';
 
 					foreach ($ds_list as $key => $value) {
-						print '<li>' . __('Variable: %s', $key, 'reportit') . '</li>';
+						print '<li>' . __esc('Variable: %s', $key, 'reportit') . '</li>';
 					}
 
 					print '</ul></div>';
@@ -1777,7 +1781,7 @@ function form_actions(): void {
 				print '<div class="itemlist"><ul>';
 
 				foreach ($ds_list as $key => $value) {
-					print '<li>' . __('Metric: %s', $key, 'reportit') . '</li>';
+					print '<li>' . __esc('Metric: %s', $key, 'reportit') . '</li>';
 				}
 
 				print '</ul></div>';

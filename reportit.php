@@ -2047,7 +2047,7 @@ function form_actions(): void {
 			print '<div class="itemlist"><ul>';
 
 			foreach ($reports as $report) {
-				print '<li>' . $report['name'] . '</li>';
+				print '<li>' . html_escape($report['name']) . '</li>';
 				$report_ids[] = $report['id'];
 			}
 
