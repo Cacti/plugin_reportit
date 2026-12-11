@@ -517,8 +517,9 @@ function reportit_compat_scheduler_augment_save(array $save, array $post): array
 	$save['sched_type'] = form_input_validate($post['sched_type'] ?? '', 'sched_type', '^[0-9]+$', false, 3);
 	$save['start_at']   = form_input_validate($post['start_at'] ?? '', 'start_at', '', false, 3);
 
-	$save['recur_every'] = form_input_validate($post['recur_every'] ?? '', 'recur_every', '', true, 3);
-	$save['run_limit']   = form_input_validate($post['run_limit'] ?? '', 'run_limit', '', true, 3);
+	// the form offers a recurrence of 1 to 7
+	$save['recur_every'] = form_input_validate($post['recur_every'] ?? '', 'recur_every', '^[1-7]?$', true, 3);
+	$save['run_limit']   = form_input_validate($post['run_limit'] ?? '', 'run_limit', '^[0-9]*$', true, 3);
 
 	foreach (['day_of_week', 'month', 'day_of_month', 'monthly_week', 'monthly_day'] as $field) {
 		$value = isset($post[$field]) && is_array($post[$field]) ? implode(',', $post[$field]) : '';
@@ -660,9 +661,9 @@ function reportit_compat_scheduler_next_run(array $schedule, int $after): int|fa
 		return false;
 	}
 
-	// nothing runs before the start
+	// nothing runs before the start, and the recurrence is the form's 1 to 7
 	$after = max($after, $start - 1);
-	$recur = max(1, (int) ($schedule['recur_every'] ?? 1));
+	$recur = min(7, max(1, (int) ($schedule['recur_every'] ?? 1)));
 
 	switch ((int) $schedule['sched_type']) {
 		case 6: // hourly
@@ -896,10 +897,16 @@ function reportit_compat_reports_run(int $id): bool {
 		return false;
 	}
 
+	// claim the report, so a second scheduled worker cannot run and dequeue it too
 	db_execute_prepared('UPDATE reports_queued
 		SET status = ?, start_time = ?
-		WHERE id = ?',
-		['running', date('Y-m-d H:i:s'), $id]);
+		WHERE id = ?
+		AND status = ?',
+		['running', date('Y-m-d H:i:s'), $id, 'pending']);
+
+	if (db_affected_rows() != 1) {
+		return false;
+	}
 
 	$start   = microtime(true);
 	$output  = [];

@@ -456,6 +456,12 @@ if (!function_exists('exec_with_timeout')) {
 	}
 }
 
+if (!function_exists('db_affected_rows')) {
+	function db_affected_rows($db_conn = false) {
+		return $GLOBALS['__test_db_affected_rows'] ?? 1;
+	}
+}
+
 if (!function_exists('cacti_escapeshellcmd')) {
 	function cacti_escapeshellcmd($command) {
 		return escapeshellcmd($command);

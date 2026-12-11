@@ -2028,7 +2028,7 @@ function variable_edit(): void {
 			$variable_data = [];
 		}
 
-		$header_label = __('Variable Configuration [ edit: %s ]', $variable_data['name'], 'reportit');
+		$header_label = __esc('Variable Configuration [ edit: %s ]', $variable_data['name'], 'reportit');
 	} else {
 		$header_label = __('Variable Configuration [new]', 'reportit');
 	}
@@ -2213,7 +2213,7 @@ function measurand_edit(): void {
 			$measurand_data = [];
 		}
 
-		$header_label = __('Metric Configuration [ edit: %s - %s ]', $template['name'] ?? '', $measurand_data['name'] ?? '', 'reportit');
+		$header_label = __esc('Metric Configuration [ edit: %s - %s ]', $template['name'] ?? '', $measurand_data['name'] ?? '', 'reportit');
 	} else {
 		$header_label = __('Metric Configuration [new]', 'reportit');
 	}

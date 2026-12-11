@@ -7,7 +7,7 @@
 * security: Bind the data template id and data source names of an uploaded template instead of placing them in the SQL text, which let a Manage Reports user read the user table through the import summary
 * security: Let a Create Reports user run, delete, duplicate, enable, disable and edit the data items of only their own reports through the bulk actions, and offer Take Ownership only to report managers
 * security: Allow a report export only to the users who may view the report, and only in a listed format
-* security: Escape report, recipient and data source names on the report, report edit and email pages and in the report graph
+* security: Escape report, recipient, data source, metric and variable names on the report, report edit, email, metric and variable pages and in the report graph
 * security: Anchor the tab check of the report pages and escape the tab when it is printed, which allowed reflected script
 * security: Sort the report list only by a listed column, which allowed SQL in the sort column
 * security: Escape the metric formula in its edit textarea, and bind the metric abbreviation in the formula dependency lookups instead of placing it in the SQL text

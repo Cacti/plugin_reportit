@@ -256,6 +256,7 @@ describe('the next run of a schedule', function () {
 
 	it('steps hourly and daily schedules from their start, and never runs before it', function () {
 		expect(reportit_test_next_run(['sched_type' => 6, 'recur_every' => 3], '2026-03-02 12:30'))->toBe('Mon 2026-03-02 14:00')
+			->and(reportit_test_next_run(['sched_type' => 3, 'day_of_week' => '2', 'recur_every' => 999999999], '2026-03-03 09:00'))->toBe('Mon 2026-04-20 08:00')
 			->and(reportit_test_next_run(['sched_type' => 2, 'recur_every' => 0], '2026-03-05 08:00'))->toBe('Fri 2026-03-06 08:00')
 			->and(reportit_test_next_run(['sched_type' => 2], '2026-01-01 00:00'))->toBe('Mon 2026-03-02 08:00');
 	});
@@ -381,6 +382,22 @@ describe('the report queue', function () {
 
 		expect($GLOBALS['__test_sql_saves'][0]['row'])->toMatchArray(['requested_by' => 'system', 'requested_id' => -1])
 			->and($GLOBALS['__test_messages'])->toBeEmpty();
+	});
+
+	it('leaves a report another scheduled worker has already claimed', function () {
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => ['id' => 8, 'name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3, 'run_command' => 'php', 'run_timeout' => 0];
+		$GLOBALS['__test_db_affected_rows']      = 0;
+
+		expect(reportit_compat_reports_run(8))->toBeFalse();
+
+		unset($GLOBALS['__test_db_affected_rows']);
+
+		$claim = reportit_test_db_writes()[0];
+
+		expect($claim['sql'])->toContain('AND status = ?')
+			->and($claim['params'][3])->toBe('pending')
+			->and($GLOBALS['__test_commands'])->toBeEmpty()
+			->and(reportit_test_db_writes())->toHaveCount(1);
 	});
 
 	it('runs a queued report with its report id and queue id, then dequeues it', function () {
