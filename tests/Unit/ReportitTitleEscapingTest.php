@@ -310,3 +310,12 @@ describe('stored variable descriptions on the report form', function () {
 		reportit_test_expect_escaped_name($form['var_2']['description']);
 	});
 });
+
+test('report run messages link to pages that exist', function () {
+	$source = file_get_contents(dirname(__DIR__, 2) . '/poller_reportit.php');
+
+	expect($source)->not->toContain('reports.php?action=')
+		->and(substr_count($source, 'reportit.php?action=report_edit'))->toBe(2)
+		->and(substr_count($source, 'reportit.php?action=rrdlist_edit'))->toBe(2)
+		->and(file_exists(dirname(__DIR__, 2) . '/reportit.php'))->toBeTrue();
+});
