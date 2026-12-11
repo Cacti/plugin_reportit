@@ -314,11 +314,11 @@ function template_wizard(string $action): void {
 					}
 
 					print "<tr class='textArea'>
-						<td>" . html_escape((string) $info->name) . "</td>
-						<td>" . ($report_template->compatible ? __('Yes', 'reportit') : __('No', 'reportit')) . "</td>
-						<td>" . html_escape((string) $info->version) . "</td>
-						<td>" . html_escape((string) $info->author) . "</td>
-						<td>";
+						<td>" . html_escape((string) $info->name) . '</td>
+						<td>' . ($report_template->compatible ? __('Yes', 'reportit') : __('No', 'reportit')) . '</td>
+						<td>' . html_escape((string) $info->version) . '</td>
+						<td>' . html_escape((string) $info->author) . '</td>
+						<td>';
 
 					$data_templates = $report_template->data_templates;
 
@@ -355,9 +355,9 @@ function template_wizard(string $action): void {
 						}
 					}
 
-					print "</td>
-						<td>" . html_escape((string) $info->description) . "</td>
-						</tr>";
+					print '</td>
+						<td>' . html_escape((string) $info->description) . '</td>
+						</tr>';
 
 					$report_count++;
 				}

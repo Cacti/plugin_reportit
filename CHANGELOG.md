@@ -13,13 +13,13 @@
 * security: Allow a report export only to the users who may view the report, and only in a listed format
 * security: Escape report, recipient, data source, metric and variable names on the report, report edit, email, metric and variable pages and in the report graph
 * security: Escape report, template and data source names in page titles and on the data source copy and template delete confirmation pages; escape stored template, metric, variable and data source values in the report, data source, variable and metric lists and the template import summary, variable descriptions on the report form, and as XML in the SpreadsheetML export and the XML export header
-* issue: Point the report links on the template delete confirmation and in the report run messages at the report edit pages
 * security: Anchor the tab check of the report pages and escape the tab when it is printed, which allowed reflected script
 * security: Sort the report list only by a listed column, which allowed SQL in the sort column
 * security: Escape the metric formula in its edit textarea, and bind the metric abbreviation in the formula dependency lookups instead of placing it in the SQL text
 * security: Validate the data source ids posted with a report template and bind them, and the data source names checked against the measurand formulas, instead of placing them in the SQL text; escape template, report and variable names on the bulk action confirmation pages and validate the posted `drp_action` on the template pages
 * security: Move the plugin's remaining inline event handlers to CSP-safe bindings so the pages no longer trip Cacti's Content-Security-Policy script-src-attr directive: the confirmation-page Cancel buttons use the `cactiReturnTo` class, the filter rows selects are bound via change() in their ready blocks, and the template calc-syntax links use a delegated `reportitAddCalc` handler
 * security: Add a version-safe CSP nonce (`plugin_reportit_csp_nonce()`) to every inline `<script>` tag so pages stay compatible with Cacti's Content-Security-Policy nonce enforcement, while falling back cleanly on older Cacti releases that lack the `CactiSecureHeaders` class
+* issue: Point the report links on the template delete confirmation and in the report run messages at the report edit pages
 * issue#173: Build each working-hours shift from its calendar day, so a daylight saving change inside the reporting period keeps the configured start and end times and no longer drops the last day in spring
 * issue#122: Stop Cacti merging the Report Viewing realm into Create Reports on install by no longer listing view.php in both; the upgrade separates them and gives Report Viewing to every user and group holding Create Reports
 * issue#121: Split the rrdtool fetch output on any line ending instead of PHP_EOL and read its timestamps as integers, so reports no longer fail where the two differ, such as on Windows
