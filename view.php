@@ -90,6 +90,14 @@ function export(): void {
 
 	$id = validate_report_vars();
 
+	// the same reports as show_report(): the user's own, public ones, or any for a report manager
+	my_report((int) get_request_var('id'), true);
+
+	// only a known format names the export function and the file
+	if (!isset($export_formats[get_request_var('drp_action')])) {
+		die_html_custom_error(__('Invalid export format', 'reportit'), true);
+	}
+
 	// form the 'where' clause for our main sql query
 	$table = (get_request_var('archive') != -1) ? 'a' : 'c';
 
@@ -141,7 +149,7 @@ function export(): void {
 	}
 
 	// create filename
-	$filename = str_replace('<report_id>', get_request_var('id'), read_config_option('reportit_exp_filename') . '.' . get_request_var('drp_action'));
+	$filename = str_replace('<report_id>', (string) (int) get_request_var('id'), read_config_option('reportit_exp_filename') . '.' . get_request_var('drp_action'));
 	$filename = strtolower($filename);
 
 	// configure data header
@@ -383,8 +391,8 @@ function standard(): void {
 			form_alternate_row();
 
 			form_selectable_cell(filter_value($report['name'], get_request_var('filter'), $link), $ownerId);
-			form_selectable_cell(other_name($ownerId), $ownerId);
-			form_selectable_cell($report['template_description'], $ownerId);
+			form_selectable_ecell(other_name($ownerId), $ownerId);
+			form_selectable_ecell($report['template_description'], $ownerId);
 			form_selectable_cell(date(config_date_format(), strtotime($report['start_date'])) . ' - ' . date(config_date_format(), strtotime($report['end_date'])), $ownerId);
 			form_selectable_cell($report['last_started'], $ownerId);
 			form_selectable_cell(sprintf('%01.1f', $report['last_runtime']), $ownerId, '', 'right');
@@ -695,7 +703,7 @@ function show_report(): void {
 	// start HTML output
 	$report_header = $data['report_data']['name'];
 
-	html_start_box(__($report_header), '100%', false, 3, 'center', '');
+	html_start_box(html_escape($report_header), '100%', false, 3, 'center', '');
 
 	ob_start();
 	?>
@@ -1138,7 +1146,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 			$description = (is_array($report_ds_alias) && array_key_exists($datasource, $report_ds_alias))
 				? ($report_ds_alias[$datasource] != '') ? $report_ds_alias[$datasource] : $datasource : $datasource;
 
-			html_start_box(__('Data Source: %s', $description, 'reportit'), '100%', false, 3, 'center', '');
+			html_start_box(__esc('Data Source: %s', $description, 'reportit'), '100%', false, 3, 'center', '');
 
 			$name = ($datasource != 'overall') ? $rs_description : $ov_description;
 
@@ -1222,8 +1230,8 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 								print "<td title='$title'>$i</td>";
 
 								print "<td title='$title'>
-									<a class='linkEditMain' href='view.php?action=show_graph_overview&id=$report_id&rrd={$item['id']}&cache=$archive_id'>{$item['name_cache']}</a>
-								</td>";
+									<a class='linkEditMain' href='view.php?action=show_graph_overview&id=$report_id&rrd={$item['id']}&cache=$archive_id'>" . html_escape($item['name_cache']) . '</a>
+								</td>';
 
 								print "<td title='$title' class='right'>";
 
@@ -1342,7 +1350,8 @@ function plugin_reportit_graph($graph_id, $graph_data): string {
 	$content .= '  columns: [';
 
 	foreach ($graph_data as $key => $value) {
-		$content .= '["' . $key . '", ' . $value . '],';
+		$number   = is_numeric($value) && is_finite((float) $value) ? (float) $value : null;
+		$content .= json_encode([(string) $key, $number]) . ',';
 	}
 
 	$content .= '  ],';

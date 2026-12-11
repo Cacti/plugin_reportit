@@ -21,7 +21,7 @@ it('loads report form definitions with corrected description wording', function 
 	$heartbeats  = [];
 	$timezones   = ['UTC' => 'UTC'];
 
-	require_once CACTI_PATH_BASE . '/lib/api_scheduler.php';
+	require_once __DIR__ . '/../../lib/funct_compat.php';
 
 	$owner_sql = '';
 	require __DIR__ . '/../../lib/const_reports.php';

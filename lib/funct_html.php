@@ -153,7 +153,7 @@ function html_report_variables(int $report_id, int $template_id): array|false {
 			$var = [
 				'friendly_name' => ($v['name']),
 				'method'        => $method,
-				'description'   => $v['description'],
+				'description'   => html_escape($v['description']),
 				'value'         => array_search($value, $array, true),
 				'array'         => $array
 			];
@@ -163,7 +163,7 @@ function html_report_variables(int $report_id, int $template_id): array|false {
 			$var = [
 				'friendly_name' => $v['name'],
 				'method'        => $method,
-				'description'   => $v['description'],
+				'description'   => html_escape($v['description']),
 				'max_length'    => 10,
 				'value'         => $value,
 				'default'       => $v['default_value']

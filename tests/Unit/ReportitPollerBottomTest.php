@@ -121,3 +121,56 @@ describe('reportit_poller_bottom cache cleanup', function () {
 		expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	});
 });
+
+describe('reportit_poller_bottom scheduling', function () {
+	it('returns to the poller on its first run instead of ending it', function () {
+		$GLOBALS['__test_read_config_option'] = fn ($name) => '';
+
+		reportit_poller_bottom();
+
+		expect(true)->toBeTrue();
+	});
+
+	it('queues a due report with its recipients and the addresses typed into the report', function () {
+		$saved = $GLOBALS['config']['cacti_version'];
+
+		$GLOBALS['config']['cacti_version'] = '1.2.32';
+		$GLOBALS['__test_sql_saves']        = [];
+		$GLOBALS['__test_sql_save_return']  = 9;
+
+		$GLOBALS['__test_db_fetch_assoc'] = function ($sql) {
+			if (strpos($sql, 'plugin_reportit_reports') === false) {
+				return [];
+			}
+
+			return [[
+				'id'          => 3,
+				'name'        => 'Traffic',
+				'sched_type'  => 2,
+				'recur_every' => 1,
+				'start_at'    => '2020-01-01 00:00:00',
+				'next_start'  => '2020-01-02 00:00:00',
+				'notify_list' => 0,
+				'email'       => 'typed@x, other@x',
+				'bcc'         => 'hidden@x',
+			]];
+		};
+
+		reportit_test_set_db_fetch_assoc_return([['email' => 'listed@x', 'name' => 'Listed']]);
+
+		reportit_poller_bottom();
+
+		reportit_test_set_db_fetch_assoc_return([]);
+
+		unset($GLOBALS['__test_sql_save_return']);
+
+		$GLOBALS['config']['cacti_version'] = $saved;
+
+		$queued       = $GLOBALS['__test_sql_saves'][0]['row'];
+		$notification = json_decode($queued['notification'], true);
+
+		expect($queued)->toMatchArray(['name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3, 'request_type' => 1])
+			->and($notification['email']['to_email'])->toBe([['email' => 'listed@x', 'name' => 'Listed'], 'typed@x', 'other@x'])
+			->and($notification['email']['bcc_email'])->toBe(['hidden@x']);
+	});
+});

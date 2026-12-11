@@ -113,6 +113,10 @@ if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = []) {
 		$GLOBALS['__test_db_calls'][] = ['fn' => 'db_fetch_assoc_prepared', 'sql' => $sql, 'params' => $params];
 
+		if (isset($GLOBALS['__test_db_fetch_assoc_prepared']) && is_callable($GLOBALS['__test_db_fetch_assoc_prepared'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_assoc_prepared'], $sql, $params);
+		}
+
 		return $GLOBALS['__test_db_fetch_assoc_return'];
 	}
 }
@@ -141,6 +145,10 @@ if (!function_exists('reportit_test_set_db_fetch_row_return')) {
 
 if (!function_exists('db_fetch_row_prepared')) {
 	function db_fetch_row_prepared($sql, $params = []) {
+		if (isset($GLOBALS['__test_db_fetch_row_prepared']) && is_callable($GLOBALS['__test_db_fetch_row_prepared'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_row_prepared'], $sql, $params);
+		}
+
 		return [];
 	}
 }
@@ -157,6 +165,10 @@ if (!function_exists('db_fetch_cell')) {
 
 if (!function_exists('db_fetch_cell_prepared')) {
 	function db_fetch_cell_prepared($sql, $params = []) {
+		if (isset($GLOBALS['__test_db_fetch_cell_prepared']) && is_callable($GLOBALS['__test_db_fetch_cell_prepared'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_cell_prepared'], $sql, $params);
+		}
+
 		return '';
 	}
 }
@@ -169,6 +181,10 @@ if (!function_exists('db_index_exists')) {
 
 if (!function_exists('db_column_exists')) {
 	function db_column_exists($table, $column) {
+		if (isset($GLOBALS['__test_db_column_exists']) && is_callable($GLOBALS['__test_db_column_exists'])) {
+			return call_user_func($GLOBALS['__test_db_column_exists'], $table, $column);
+		}
+
 		return false;
 	}
 }
@@ -183,17 +199,20 @@ if (!defined('REPORTIT_USER_ADMIN')) {
 	define('REPORTIT_USER_ADMIN', 1);
 }
 
-if (!function_exists('user_auth_realm')) {
-	function user_auth_realm($realm, $user_id = 0) {
-		return false;
-	}
+// the realms lib/const_reports.php looks up, whatever test loads it first
+if (!defined('REPORTIT_USER_OWNER')) {
+	define('REPORTIT_USER_OWNER', 2);
 }
 
-if (!function_exists('my_id')) {
-	function my_id() {
-		return 1;
-	}
+if (!defined('REPORTIT_USER_VIEWER')) {
+	define('REPORTIT_USER_VIEWER', 3);
 }
+
+// The plugin's own session helpers, for user 1; with the database stubs above
+// user_auth_realm() finds no realm.
+$_SESSION['sess_user_id'] = 1;
+
+require_once dirname(__DIR__) . '/lib/funct_online.php';
 
 if (!function_exists('api_plugin_db_add_column')) {
 	function api_plugin_db_add_column($plugin, $table, $data) {
@@ -276,6 +295,7 @@ if (!function_exists('is_realm_allowed')) {
 
 if (!function_exists('raise_message')) {
 	function raise_message($id, $text = '', $level = 0) {
+		$GLOBALS['__test_messages'][] = ['id' => $id, 'text' => $text, 'level' => $level];
 	}
 }
 
@@ -292,7 +312,7 @@ if (!function_exists('get_nfilter_request_var')) {
 }
 
 if (!function_exists('get_filter_request_var')) {
-	function get_filter_request_var($name) {
+	function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 		return '';
 	}
 }
@@ -311,6 +331,12 @@ if (!function_exists('is_error_message')) {
 
 if (!function_exists('sql_save')) {
 	function sql_save($array, $table, $key = 'id') {
+		$GLOBALS['__test_sql_saves'][] = ['table' => $table, 'row' => $array];
+
+		if (array_key_exists('__test_sql_save_return', $GLOBALS)) {
+			return $GLOBALS['__test_sql_save_return'];
+		}
+
 		return isset($array['id']) ? $array['id'] : 1;
 	}
 }
@@ -375,6 +401,30 @@ if (!defined('CACTI_PATH_BASE')) {
 	define('CACTI_PATH_BASE', $GLOBALS['config']['base_path']);
 }
 
+/*
+ * Cacti's library, as the plugin requires it through CACTI_PATH_LIBRARY: the
+ * scheduler and xml.php are core's own, which only declare functions, while
+ * reports.php and poller.php are left empty so the unit process keeps the
+ * stubs above.
+ */
+if (!defined('CACTI_PATH_LIBRARY')) {
+	$library = sys_get_temp_dir() . '/reportit-unit-lib-' . getmypid();
+
+	if (!is_dir($library)) {
+		mkdir($library);
+	}
+
+	foreach (['api_scheduler.php', 'xml.php'] as $file) {
+		$core = CACTI_PATH_BASE . '/lib/' . $file;
+
+		file_put_contents($library . '/' . $file, '<?php' . PHP_EOL . (is_file($core) ? 'require_once ' . var_export($core, true) . ';' : '') . PHP_EOL);
+	}
+	file_put_contents($library . '/reports.php', '<?php' . PHP_EOL);
+	file_put_contents($library . '/poller.php', '<?php' . PHP_EOL);
+
+	define('CACTI_PATH_LIBRARY', $library);
+}
+
 if (!defined('POLLER_VERBOSITY_LOW')) {
 	define('POLLER_VERBOSITY_LOW', 2);
 }
@@ -393,6 +443,38 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
 	define('MESSAGE_LEVEL_ERROR', 1);
+}
+
+if (!defined('MESSAGE_LEVEL_INFO')) {
+	define('MESSAGE_LEVEL_INFO', 4);
+}
+
+if (!function_exists('mailer')) {
+	function mailer($from, $to, $cc, $bcc, $replyto, $subject, $body, $body_text = '', $attachments = [], $headers = [], $html = true) {
+		$GLOBALS['__test_mails'][] = compact('from', 'to', 'cc', 'bcc', 'replyto', 'subject', 'body', 'body_text', 'attachments', 'headers');
+
+		return '';
+	}
+}
+
+if (!function_exists('exec_with_timeout')) {
+	function exec_with_timeout($command, &$output, &$return_code, $timeout = 1) {
+		$GLOBALS['__test_commands'][] = ['command' => $command, 'timeout' => $timeout];
+
+		return '';
+	}
+}
+
+if (!function_exists('db_affected_rows')) {
+	function db_affected_rows($db_conn = false) {
+		return $GLOBALS['__test_db_affected_rows'] ?? 1;
+	}
+}
+
+if (!function_exists('cacti_escapeshellcmd')) {
+	function cacti_escapeshellcmd($command) {
+		return escapeshellcmd($command);
+	}
 }
 
 if (!function_exists('plugin_test_read_source')) {

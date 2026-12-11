@@ -329,7 +329,8 @@ function export_to_XML(&$data): string {
 	// create puffered xml output
 	ob_start();
 
-	print "<!--{$header} -->";
+	// the header is admin-set text: escape it and keep '--' out of the comment
+	print '<!--' . htmlspecialchars((string) preg_replace('/-(?=-)/', '- ', $header), ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8') . ' -->';
 	print "<cacti>$eol<report>$eol<settings>$eol";
 
 	foreach ($report_settings as $key => $value) {
@@ -751,7 +752,7 @@ function new_worksheet(array &$data, string &$styles): string {
 	ob_start();
 
 	// worksheet header
-	print "\t<Worksheet ss:Name='{$report_data['description']}'>$eol";
+	print "\t<Worksheet ss:Name='" . htmlspecialchars((string) $report_data['description'], ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8') . "'>$eol";
 	print "\t\t<Table ss:StyleID='theme_1'>$eol";
 
 	// report header
@@ -871,6 +872,9 @@ function sml_cell($data, bool $row = false, $styleID = false): string {
 	$data_style = is_numeric($data) ? " ss:Type='Number'" : " ss:Type='String'";
 
 	$cell_style = ($styleID == false) ? '' : " ss:StyleID='$styleID'";
+
+	// cells carry report, template, variable and data source names as text
+	$data = htmlspecialchars((string) $data, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8');
 
 	// form cell output
 	$cell = "\t\t\t\t<Cell $cell_style>$eol\t\t\t\t\t<Data $data_style>$data</Data>$eol\t\t\t\t</Cell>$eol";

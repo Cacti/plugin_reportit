@@ -374,168 +374,50 @@ function get_type_of_request(int $startday, int $endday, int $f_sp, int $l_sp, i
 		return $rrd_ad_data;
 	}
 
-	// ----- Calculate number of rrd_steps for enclosing a 'normal' shift -----
+	// The number of rrd_steps enclosing a shift of the usual length
 	$rrd_ad_data['steps'] = abs(ceil($shift_duration / $rrd_step));
-	// ------------------------------------------------------------------------
 
-	// ----- Calculate all starting points which will be included in report duration -----
-	// Using "classic" way until first endday is found.
-	// Set preconditions
-	$date   = getdate($f_sp);
-	$index  = 0;
+	/*
+	 * Each shift is built from its calendar day, so the days left out and a
+	 * daylight saving change both keep the configured local start and end
+	 * times.  Adding multiples of 86400 instead shifts every later day by the
+	 * hour of a change outside the shift, and drops the last day in spring.
+	 * Without DST support a day is 86400 seconds.
+	 */
+	$first = getdate($f_sp);
 
-	for ($f_sp; $f_sp <= $l_sp; $f_sp += 86400, $date = getdate($f_sp)) {
-		// Number of steps
-		$steps      = $rrd_ad_data['steps'];
-		$tmz_change = false;
-
-		// If the timezone changes between the current and the following day than...
+	for ($day = 0;; $day++) {
 		if ($dst_support) {
-			$nextday = getdate($f_sp + 86400);
-
-			if ($date['hours'] != $nextday['hours']) {
-				$tmz_change = $date['hours'] - $nextday['hours'];
-
-				if ($tmz_change < -1) {
-					$tmz_change += 24;
-				}
-
-				// ...check if there is a change during the shift
-				$shift_ep  = $f_sp + $shift_duration;
-				$shift_end = getdate($shift_ep);
-
-				if ($shift_end['hours'] != $e_hour) {
-					// ...than modify its endpoint
-					$shift_ep += $tmz_change * 3600;
-				}
-			}
+			$day_sp = mktime($first['hours'], $first['minutes'], $first['seconds'], $first['mon'], $first['mday'] + $day, $first['year']);
+			$day_ep = mktime($first['hours'], $first['minutes'], $first['seconds'] + $shift_duration, $first['mon'], $first['mday'] + $day, $first['year']);
+		} else {
+			$day_sp = $f_sp + $day * 86400;
+			$day_ep = $day_sp + $shift_duration;
 		}
 
-		// Memorize the correct index number if the current wday matches and ...
-		if (in_array($date['wday'], $wdays, true)) {
-			// ...calculate start point's index
-			$index = (int) floor(($f_sp - $rrd_sp) / $rrd_step + 1);
-
-			// ...if the tmz has been changed calculate the new number of rrd_steps
-			if ($tmz_change) {
-				$steps = floor(($shift_ep - $rrd_sp) / $rrd_step + 1) - $index;
-			}
-
-			// ...check if the number of steps is to high (Option: "Down to present day")
-			if ($rrd_ep < $f_sp + $steps * $rrd_step) {
-				$steps = floor(($rrd_ep - $rrd_sp) / $rrd_step + 1) - $index;
-			}
-
-			// ...save the index and the number of rrd_steps for enclosing the current shift
-			$rrd_ad_data['index'][$index] = $steps;
-		}
-
-		// If the first endday is reached switch over to use time vectors instead
-		if ($date['wday'] == $endday) {
+		if ($day_sp > $l_sp) {
 			break;
 		}
 
-		// ...correct the start point if we found one change of tmz
-		if ($tmz_change) {
-			$f_sp += $tmz_change * 3600;
+		if (!in_array((int) date('w', $day_sp), $wdays, true)) {
+			continue;
 		}
+
+		$index = (int) floor(($day_sp - $rrd_sp) / $rrd_step + 1);
+		$steps = $rrd_ad_data['steps'];
+
+		// a daylight saving change during the shift lengthens or shortens it
+		if ($day_ep - $day_sp != $shift_duration) {
+			$steps = floor(($day_ep - $rrd_sp) / $rrd_step + 1) - $index;
+		}
+
+		// ...check if the number of steps is to high (Option: "Down to present day")
+		if ($rrd_ep < $day_sp + $steps * $rrd_step) {
+			$steps = floor(($rrd_ep - $rrd_sp) / $rrd_step + 1) - $index;
+		}
+
+		$rrd_ad_data['index'][$index] = $steps;
 	}
-
-	// -----------------------------------------------------------------------------------
-	// ----- Calculate all starting points which will be included in report duration -----
-	// Using time vectors until end is reached.
-
-	// Set preconditions
-	$offs       = 0;
-	$ldis       = 0;
-	$tmz_change = false;
-
-	// Information about the last connection point
-	$date = getdate($f_sp);
-
-	while ($f_sp < $l_sp) {
-		// Reset last distance vector
-		$ldis = 0;
-
-		// Offset: Set starting point to the next duration
-		$f_sp += ($off * 86400);
-
-		// Count number of offsets
-		$offs++;
-
-		// Distance: Start searching important timestamps
-		for ($f_sp, $i = $dis; $f_sp <= $l_sp && $i >= 0; $f_sp += 86400, $i--) {
-			$date = getdate($f_sp);
-
-			// Number of steps
-			$steps      = $rrd_ad_data['steps'];
-			$tmz_change = false;
-
-			if ($dst_support) {
-				// If the timezone changes between the current and the following day than...
-				$nextday = getdate($f_sp + 86400);
-
-				if ($date['hours'] != $nextday['hours']) {
-					$tmz_change = $date['hours'] - $nextday['hours'];
-
-					if ($tmz_change < -1) {
-						$tmz_change += 24;
-					}
-
-					// ...check if there is a change during the shift
-					$shift_ep   = $f_sp + $shift_duration;
-					$shift_end  = getdate($shift_ep);
-
-					if ($shift_end['hours'] != $e_hour) {
-						// ...than modify its endpoint
-						$shift_ep += $tmz_change * 3600;
-					}
-				}
-			}
-
-			// Memorize the correct index number:
-			// ...calculate start point's index
-			$index = (int) floor(($f_sp - $rrd_sp) / $rrd_step + 1);
-
-			// ...if the tmz has been changed calculate the new number of rrd_steps
-			if ($tmz_change) {
-				$steps = floor(($shift_ep - $rrd_sp) / $rrd_step + 1) - $index;
-			}
-
-			// ...check if the number of steps is to high (Option: "Down to present day")
-			if ($rrd_ep < $f_sp + $steps * $rrd_step) {
-				$steps = floor(($rrd_ep - $rrd_sp) / $rrd_step + 1) - $index;
-			}
-
-			// ...correct the start point if we found one change of tmz
-			if ($tmz_change) {
-				$f_sp += $tmz_change * 3600;
-			}
-
-			// ...update $date
-			$date = getdate($f_sp);
-
-			// ...save the index and the number of rrd_steps for enclosing the current shift
-			$rrd_ad_data['index'][$index] = $steps;
-
-			// Update last distance vector
-			$ldis++;
-
-			// Break out if $l_sp has been exceeded
-			if ($f_sp > $l_sp) {
-				break 2;
-			}
-		}
-
-		// For loop requires a correction of the timespamp
-		$f_sp -= 86400;
-
-		// Prevent a loop after change of tmz
-		if ($l_sp - $f_sp < 86400) {
-			break;
-		}
-	}
-	// -----------------------------------------------------------------------------------
 
 	// Check whether a valid startpoint has been found
 	if (!isset($rrd_ad_data['index'])) {
@@ -644,7 +526,7 @@ function get_prepared_data(array &$rrd_data, array &$rrd_ad_data, int $rrd_ds_cn
  */
 function strtoNaN(&$value): void {
 	$value = str_replace(',', '.', (string) $value);
-	$value = (is_numeric($value)) ? doubleval($value) : REPORTIT_NAN;
+	$value = (is_numeric($value)) ? (float) $value : REPORTIT_NAN;
 }
 
 /**
@@ -670,11 +552,12 @@ function strtoNaN(&$value): void {
  */
 function transform(string $data, array &$rrd_data, array &$template) {
 	// Transform into the 'normal' form:
-	$ds_names = substr($data, 0, (int) strpos($data, PHP_EOL));
-	$ds_names = str_replace('timestamp', '', $ds_names);
+	// rrdtool ends its lines with "\n" whatever PHP_EOL is on the server
+	$lines    = preg_split('/\R/', $data, 2);
+	$ds_names = str_replace('timestamp', '', $lines[0]);
 	debug($ds_names, 'Data sources');
 
-	$data = substr($data, (int) strpos($data, PHP_EOL));
+	$data = $lines[1] ?? '';
 
 	preg_match_all('/\S+/', $ds_names, $rrd_data);
 	debug($rrd_data, 'Preg_match_all');
@@ -694,8 +577,8 @@ function transform(string $data, array &$rrd_data, array &$template) {
 
 	// cacti_log('Data Size:' . cacti_sizeof($data[0]) . ', RRD Size:' . cacti_sizeof($rrd_data));
 
-	$rrd_data['start'] = substr($data[0][0], 0, -1);
-	$rrd_data['end']   = substr($data[0][$last_timestamp], 0, -1);
+	$rrd_data['start'] = (int) substr($data[0][0], 0, -1);
+	$rrd_data['end']   = (int) substr($data[0][$last_timestamp], 0, -1);
 
 	// The step is needed, so if we've only one timespan then do this:
 	if ($rrd_data['start'] == $rrd_data['end']) {
@@ -782,7 +665,7 @@ function check_rra_header(array &$rra_data): void {
  * file, composes the subject/body with placeholder substitution, and
  * dispatches it via Cacti's report logging/notification pipeline
  * (reports_log_and_notify()), cleaning up the temp attachment file
- * afterward. Called from runtime()/send_scheduled_email() when a report
+ * afterward. Called from runtime() when a report
  * run needs to send its results by email.
  *
  * @param int       $report_id  The plugin_reportit_reports id to email.
@@ -791,11 +674,11 @@ function check_rra_header(array &$rra_data): void {
  * @param int|false $start_time The Unix timestamp the run started at,
  *                              for logging.
  *
- * @return mixed The result of reports_log_and_notify(), or the string
- *               'Export Failed' if the report's data couldn't be
- *               retrieved.
+ * @return string An empty string once the report is stored, or
+ *                'Export Failed' if the report's data couldn't be
+ *                retrieved.
  */
-function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0, $start_time = false) {
+function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0, $start_time = false): string {
 	$report = db_fetch_row_prepared('SELECT *
 		FROM plugin_reportit_reports
 		WHERE id = ?',
@@ -871,94 +754,11 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 
 	$body_text = $body;
 
-	$result = reports_log_and_notify($queue_id, (int) $start_time, 'html', 'reportit', $report_id, $subject, $data, $body, $body_html, $body_text, $attachments, $headers);
+	reportit_reports_log_and_notify($queue_id, (int) $start_time, 'html', 'reportit', $report_id, $subject, $data, $body, $body_html, $body_text, $attachments, $headers);
 
 	if ($filename != '') {
 		unlink($filename);
 	}
 
-	return $result;
-}
-
-/**
- * Sends a report's completed run results to its configured recipients
- * by email, using the report's stored subject/body/format settings.
- * Called from runtime() after a report has finished generating when
- * email delivery is enabled for it.
- *
- * @param int $id        The email/notification tracking id (queue-
- *                       related).
- * @param int $report_id The plugin_reportit_reports id whose results
- *                       should be emailed.
- *
- * @return mixed The result of the underlying notification dispatch.
- */
-function send_scheduled_email(int $id, int $report_id) {
-	$start_time = microtime(true);
-
-	// load report based email settings
-	$report_settings  = db_fetch_row_prepared('SELECT *
-		FROM plugin_reportit_reports
-		WHERE id = ?',
-		[$report_id]);
-
-	if (!is_array($report_settings)) {
-		$report_settings = [];
-	}
-
-	$data 	  = '';
-	$search  = ['|title|', '|period|'];
-	$replace = [$report_settings['description'], $report_settings['start_date'] . '-' . $report_settings['end_date']];
-	$subject = ($report_settings['email_subject'] != '') ? $report_settings['email_subject'] : 'Scheduled report - |title| - |period|';
-	$subject = str_replace($search, $replace, $subject);
-
-	$body    = ($report_settings['email_body'] != '') ? $report_settings['email_body'] : 'This is a scheduled report generated from Cacti.';
-	$format  = ($report_settings['email_format'] != '') ? $report_settings['email_format'] : 'CSV';
-
-	// load list of recipients
-	$file_type = ($format != 'SML') ? strtolower($format) : 'xml';
-	$mime_type = ($format != 'SML') ? 'application/' . strtolower($format) : 'application/vnd-ms-excel';
-
-	$from   = [];
-	$from[] = read_config_option('settings_from_email');
-	$from[] = read_config_option('settings_from_name');
-
-	$to = db_fetch_assoc_prepared('SELECT email, name
-		FROM plugin_reportit_recipients
-		WHERE report_id = ?',
-		[$report_id]);
-
-	if (!is_array($to)) {
-		$to = [];
-	}
-
-	if ($report_settings['email'] != '') {
-		$emails = explode(',', $report_settings['email']);
-		$to += $emails;
-	}
-
-	if ($report_settings['bcc'] != '') {
-		$bcc = explode(',', $report_settings['bcc']);
-	} else {
-		$bcc = [];
-	}
-
-	if (api_plugin_installed('thold') && $report_settings['notify_list'] > 0) {
-		$nl_to_emails  = get_notification_emails($report_settings['notify_list'], 'to');
-		$nl_bcc_emails = get_notification_emails($report_settings['notify_list'], 'bcc');
-
-		if ($nl_to_emails != '') {
-			$to += explode(',', $nl_to_emails);
-		}
-
-		if ($nl_bcc_emails != '') {
-			$bcc += explode(',', $nl_bcc_emails);
-		}
-	}
-
-	// function mailer($from, $to, $cc, $bcc, $replyto, $subject, $body, $body_text, $attachments, $headers, $html, $epandsIds);
-
-	$return = mailer($from, $to, '', $bcc, '', $subject, $body, '', [], [], true);
-
-	return $return;
+	return '';
 }

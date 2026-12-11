@@ -27,7 +27,6 @@ require('include/auth.php');
 
 require_once(CACTI_PATH_LIBRARY . '/reports.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
-require_once(CACTI_PATH_LIBRARY . '/api_scheduler.php');
 
 if (!defined('REPORTIT_BASE_PATH')) {
 	require_once(__DIR__ . '/setup.php');
@@ -265,13 +264,13 @@ function report_filter(): void {
  *                                          displays.
  * @global array $report_states              Map of report state code
  *                                          => display label.
- * @global array $sched_types                Map of schedule type code
- *                                          => display label.
  * @global array $report_schedule_frequency  Map of schedule frequency
  *                                          code => display label.
  */
 function standard(): void {
-	global $report_actions, $minutes, $report_states, $sched_types, $report_schedule_frequency;
+	global $report_actions, $minutes, $report_states, $report_schedule_frequency;
+
+	$sched_types = reportit_schedule_types();
 
 	$columns     = 0;
 	$myId        = my_id();
@@ -398,6 +397,22 @@ function standard(): void {
 
 	$total_rows  = db_fetch_cell_prepared("SELECT COUNT(a.id) FROM plugin_reportit_reports AS a $sql_where", $sql_params);
 
+	// only a listed column sorts the reports, the request never becomes SQL
+	$sort_columns = [
+		'name'         => 'a.name',
+		'frequency'    => 'a.sched_type',
+		'state'        => 'a.state',
+		'next_start'   => 'a.next_start',
+		'last_started' => 'a.last_started',
+		'last_runtime' => 'a.last_runtime',
+		'public'       => 'a.public',
+		'enabled'      => 'a.enabled',
+		'ds_cnt'       => 'c.ds_cnt',
+	];
+
+	$sort_column    = $sort_columns[get_request_var('sort_column')] ?? 'a.name';
+	$sort_direction = strtoupper((string) get_request_var('sort_direction')) == 'DESC' ? 'DESC' : 'ASC';
+
 	$report_list = db_fetch_assoc_prepared('SELECT a.*, b.description AS template_description, c.ds_cnt, d.username, b.locked
 		FROM plugin_reportit_reports AS a
 		LEFT JOIN plugin_reportit_templates AS b
@@ -407,7 +422,7 @@ function standard(): void {
 		ON c.report_id = a.id
 		LEFT JOIN user_auth AS d
 		ON d.id = a.user_id ' . $sql_where .
-		' ORDER BY ' . get_request_var('sort_column') . ' ' . get_request_var('sort_direction') .
+		" ORDER BY $sort_column $sort_direction" .
 		' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows,
 		$sql_params);
 
@@ -487,7 +502,7 @@ function standard(): void {
 				form_selectable_cell(($report['start_date'] == '0000-00-00' ? '00-00-0000' : date(config_date_format(), strtotime($report['start_date']))) . ' - ' . ($report['start_date'] == '0000-00-00' ? '00-00-0000' : date(config_date_format(), strtotime($report['end_date']))), $report['id']);
 			}
 
-			form_selectable_cell($sched_types[$report['sched_type']], $report['id']);
+			form_selectable_cell($sched_types[$report['sched_type']] ?? '', $report['id']);
 
 			form_selectable_cell($report_states[$report['state']], $report['id']);
 
@@ -614,7 +629,7 @@ function form_save(): void {
 	$owner = db_custom_fetch_assoc($sql, 'id', false);
 
 	// ================= Input Validation =================
-	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '(general|presets|admin|email|items)']]);
+	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(general|presets|admin|email|items)$/']]);
 	get_filter_request_var('id');
 	get_filter_request_var('template_id');
 	get_filter_request_var('site_id');
@@ -885,25 +900,22 @@ function form_save(): void {
 			$report_data['user_id']          = isset($post['owner']) ? $post['owner'] : '';
 			$report_data['name']             = $post['name'];
 			$report_data['template_id']      = $post['template_id'];
-			$report_data['public']           = $post['public'];
+			$report_data['public']           = (isset($post['public']) ? 'on' : '');
 
 			$report_data['preset_timespan']  = isset($post['preset_timespan']) ? $timespans[$post['preset_timespan']] : '';
 
 			$report_data['start_date']       = $post['start_date'];
 			$report_data['end_date']         = $post['end_date'];
 
-			$report_data['sliding']          = $post['sliding'];
-
-			if (isset($post['present'])) {
-				$report_data['present']      = $post['present'];
-			}
+			$report_data['sliding']          = (isset($post['sliding']) ? 'on' : '');
+			$report_data['present']          = (isset($post['present']) ? 'on' : '');
 
 			$report_data['enabled']          = (isset($post['enabled']) ? 'on' : '');
 			$report_data['autorrdlist']      = (isset($post['autorrdlist']) ? 'on' : '');
 			$report_data['auto_email']       = (isset($post['auto_email']) ? 'on' : '');
 			$report_data['graph_permission'] = (isset($post['graph_permission']) ? 'on' : '');
 
-			$report_data = api_scheduler_augment_save($report_data, $post);
+			$report_data = reportit_scheduler_augment_save($report_data, $post);
 
 			// define the owner if it's a new configuration
 			if ($post['id'] == 0) {
@@ -1057,7 +1069,7 @@ function report_edit(): void {
 	}
 
 	// ================= input validation =================
-	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '(general|presets|admin|email|items)']]);
+	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(general|presets|admin|email|items)$/']]);
 	get_filter_request_var('id');
 	get_filter_request_var('template');
 	// ====================================================
@@ -1098,7 +1110,7 @@ function report_edit(): void {
 			$report_recipients = [];
 		}
 
-		$header_label = '[edit: ' . $report_data['name'] . ']';
+		$header_label = '[edit: ' . html_escape($report_data['name']) . ']';
 
 		// update rrdlist_data
 		if (cacti_sizeof($rrdlist_data)) {
@@ -1250,8 +1262,8 @@ function report_edit(): void {
 			if (cacti_sizeof($report_recipients)) {
 				foreach ($report_recipients as $recipient) {
 					form_alternate_row();
-					print '<td>' . $recipient['name'] . '</td>';
-					print '<td>' . $recipient['email'] . '</td>';
+					print '<td>' . html_escape($recipient['name']) . '</td>';
+					print '<td>' . html_escape($recipient['email']) . '</td>';
 					print '<td class="right">';
 					print '<a class="deletequery fa fa-times" href="reportit.php?action=remove&id=' . get_request_var('id') . '&rec=' . $recipient['id'] . '"></a></td>';
 					print '</tr>';
@@ -1561,7 +1573,7 @@ function report_edit(): void {
 						form_selectable_cell('<span class="accessRestricted">' . __('Not Included in Report', 'reportit') . '</span>', $rrd['id']);
 					}
 
-					form_selectable_cell($rrd['description'], $rrd['id']);
+					form_selectable_ecell($rrd['description'], $rrd['id']);
 
 					if ($rrd['start_time'] != '') {
 						form_selectable_cell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);
@@ -1608,7 +1620,7 @@ function report_edit(): void {
 				]
 			);
 
-			api_scheduler_javascript();
+			reportit_scheduler_javascript();
 
 			$template_variables = html_report_variables($id, $template_id);
 
@@ -1769,7 +1781,7 @@ function rrdlist_edit(): void {
 		set_request_var('report_id', $rrdlist_data['report_id']);
 	}
 
-	$header_label = __('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
+	$header_label = __esc('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
 
 	// start with HTML output
 
@@ -1913,12 +1925,25 @@ function form_actions(): void {
 
 	// ================= input validation =================
 	get_filter_request_var('drp_action');
-	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '(general|presets|admin|email|items)']]);
+	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(general|presets|admin|email|items)$/']]);
 	// ====================================================
 
 	if (get_request_var('tab') != 'items') {
 		if (isset_request_var('selected_items')) {
 			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
+
+			if (!is_array($selected_items)) {
+				$selected_items = [];
+			}
+
+			// every report acted on is the user's own, unless they manage reports
+			foreach ($selected_items as $id) {
+				my_report((int) $id);
+			}
+
+			if (get_request_var('drp_action') == '6' && !re_admin()) {
+				die_html_custom_error(__('Permission denied', 'reportit'), true);
+			}
 
 			if (get_request_var('drp_action') == '1') { // Run Report Now
 				foreach ($selected_items as $id) {
@@ -1964,6 +1989,8 @@ function form_actions(): void {
 			exit;
 		}
 	} elseif (isset_request_var('selected_items')) {
+		my_report((int) get_filter_request_var('id'));
+
 		$selected_items = sanitize_unserialize_selected_items(get_request_var('selected_items'));
 
 		if (get_request_var('drp_action') == '1') { // Remove Data Source from the Report
@@ -1980,7 +2007,7 @@ function form_actions(): void {
 
 	top_header();
 
-	form_start('reportit.php?tab=' . get_request_var('tab') . '&id=' . get_filter_request_var('id'));
+	form_start('reportit.php?tab=' . rawurlencode(get_request_var('tab')) . '&id=' . get_filter_request_var('id'));
 
 	if (get_request_var('tab') != 'items') {
 		// Set preconditions
@@ -2059,7 +2086,7 @@ function form_actions(): void {
 		print "<tr>
 			<td class='saveRow'>
 				<input type='hidden' name='action' value='actions'>
-				<input type='hidden' name='tab' value='" . get_request_var('tab') . "'>
+				<input type='hidden' name='tab' value='" . html_escape(get_request_var('tab')) . "'>
 				<input type='hidden' name='selected_items' value='" . serialize($report_ids) . "'>
 				<input type='hidden' name='drp_action' value='" . get_request_var('drp_action') . "'>
 				$save_html
@@ -2145,7 +2172,7 @@ function form_actions(): void {
 
 				print __('Selected Data Source as Reference:', 'reportit');
 
-				print '<b><br>&#160' . $rrd_settings[0]['name_cache'] . '</b><p></p>';
+				print '<b><br>&#160' . html_escape($rrd_settings[0]['name_cache']) . '</b><p></p>';
 				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . $rrd_settings[0]['timezone'] . '</b><p></p>';
 				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_day'] . '-' . $rrd_settings[0]['end_day']) . '</b><p></p>';
 				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_time'] . '-' . $rrd_settings[0]['end_time']) . '</b><p></p>';

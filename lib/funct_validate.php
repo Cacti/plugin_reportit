@@ -205,6 +205,60 @@ function validate_calc_formula(string $calc_formula, array $calc_intersizes, arr
 }
 
 /**
+ * The metric formulas of a template that the metric form would refuse.
+ *
+ * Formulas are calculated with eval(), so a formula that did not come
+ * through the metric form, such as one in an imported template or one
+ * saved by an older release, is checked before it is imported or run.
+ * Every built-in variable is accepted, so a formula using maxValue stays
+ * valid when its data template has no numeric maximum.
+ *
+ * @param int $template_id The template.
+ *
+ * @return array The reason each refused formula was refused, keyed by
+ *               the metric abbreviation.
+ *
+ * @global array $calc_variables The built-in formula variables.
+ */
+function reportit_invalid_formulas(int $template_id): array {
+	global $calc_variables;
+
+	$measurands = db_fetch_assoc_prepared('SELECT id, abbreviation, calc_formula
+		FROM plugin_reportit_measurands
+		WHERE template_id = ?
+		ORDER BY id',
+		[$template_id]);
+
+	$own_variables = db_fetch_assoc_prepared('SELECT abbreviation
+		FROM plugin_reportit_variables
+		WHERE template_id = ?',
+		[$template_id]);
+
+	$variables    = array_merge(array_keys((array) $calc_variables), array_column((array) $own_variables, 'abbreviation'));
+	$dq_variables = get_possible_data_query_variables($template_id);
+	$invalid      = [];
+
+	foreach ((array) $measurands as $measurand) {
+		$formula = str_replace([' ', "\r\n", "\n"], '', (string) $measurand['calc_formula']);
+
+		// abbreviations become formula tokens, so they take the metric form's rule too
+		if (!preg_match('/^[a-zA-Z0-9]+$/', (string) $measurand['abbreviation'])) {
+			$result = 'Invalid abbreviation';
+		} elseif ($formula == '') {
+			$result = 'Empty formula';
+		} else {
+			$result = validate_calc_formula($formula, get_interim_results((int) $measurand['id'], $template_id), $variables, $dq_variables);
+		}
+
+		if ($result != 'VALID') {
+			$invalid[$measurand['abbreviation']] = $result;
+		}
+	}
+
+	return $invalid;
+}
+
+/**
  * Renders a minimal page displaying a validation error message (inside
  * the standard header/footer chrome) and terminates the request. Called
  * from the various input_validate_input_*() helpers when a submitted
@@ -513,7 +567,7 @@ function validate_uploaded_templates(): bool {
 			}
 
 			// check dependences with existing data templates...
-			$data_template_id   = $report_template->settings->data_template_id;
+			$data_template_id   = (int) $report_template->settings->data_template_id;
 			$template_ds_items  = $report_template->data_source_items[0];
 			$template_ds_names  = [];
 
@@ -521,57 +575,42 @@ function validate_uploaded_templates(): bool {
 				$template_ds_names[] = (string)$template_ds_item->data_source_name;
 			}
 
-			// load information about defined data sources of that data template
-			$sql = "SELECT data_source_name
+			// the data template ids are local to the exporting system, so a
+			// data template is found by the data sources the template uses
+			$needed_ds_names = array_values(array_diff($template_ds_names, ['overall']));
+
+			$ds_names = array_column((array) db_fetch_assoc_prepared('SELECT data_source_name
 				FROM data_template_rrd
-				WHERE local_data_id=0
-				AND data_template_id = $data_template_id";
+				WHERE local_data_id = 0
+				AND data_template_id = ?',
+				[$data_template_id]), 'data_source_name');
 
-			$ds_names = db_custom_fetch_assoc($sql,false,false,false);
-
-			if (!is_array($ds_names)) {
-				$ds_names = [];
-			}
-
-			if (in_array($template_ds_names, $ds_names, true) === false) {
+			if (cacti_sizeof($ds_names) && !cacti_sizeof(array_diff($needed_ds_names, $ds_names))) {
 				$report_compatible = true;
 
-				$sql            = ("SELECT id, name FROM data_template WHERE id = $data_template_id");
-				$data_templates = db_custom_fetch_assoc($sql, 'id', false);
+				$data_templates = array_column((array) db_fetch_assoc_prepared('SELECT id, name
+					FROM data_template
+					WHERE id = ?',
+					[$data_template_id]), 'name', 'id');
 			} else {
-				// try to find a compatible data template
-				$names = '';
+				$data_templates = [];
 
-				// drop generic data source item 'overall'
-				if (array_search('overall', $template_ds_names, true) !== false) {
-					unset($template_ds_names[array_search('overall', $template_ds_names, true)]);
-				}
-
-				foreach ($template_ds_names as $ds) {
-					$names .= "'$ds', ";
-				}
-
-				$data_templates = false;
-
-				if (count($template_ds_names)) {
-					$names = substr($names, 0, -2);
-
-					$sql = "SELECT a.id, b.name
+				if (cacti_sizeof($needed_ds_names)) {
+					$data_templates = array_column((array) db_fetch_assoc_prepared('SELECT a.id, b.name
 						FROM (
-							SELECT data_template_id AS id, COUNT(*) as `cnt`
-							FROM `data_template_rrd`
+							SELECT data_template_id AS id, COUNT(*) AS cnt
+							FROM data_template_rrd
 							WHERE local_data_id = 0
-							AND data_source_name IN ($names)
+							AND data_source_name IN (' . implode(', ', array_fill(0, cacti_sizeof($needed_ds_names), '?')) . ')
 							GROUP BY data_template_id
 						) AS a
-						INNER JOIN data_template as b
+						INNER JOIN data_template AS b
 						ON b.id = a.id
-						WHERE a.cnt >= " . count($template_ds_names);
-
-					$data_templates = db_custom_fetch_assoc($sql, 'id', false);
+						WHERE a.cnt >= ?',
+						array_merge($needed_ds_names, [cacti_sizeof($needed_ds_names)])), 'name', 'id');
 				}
 
-				if ($data_templates) {
+				if (cacti_sizeof($data_templates)) {
 					$report_compatible = true;
 				}
 			}

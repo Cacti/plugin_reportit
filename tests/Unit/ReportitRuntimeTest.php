@@ -1,0 +1,182 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The report runtime in lib/funct_runtime.php: parsing rrdtool fetch output
+ * (issue #121), the daily shift windows of working-hours reports across
+ * daylight saving changes (issue #173), and handing a report to the report
+ * queue for its notifications.
+ */
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../lib/funct_compat.php';
+	require_once __DIR__ . '/../../lib/funct_shared.php';
+	require_once __DIR__ . '/../../lib/const_runtime.php';
+	require_once __DIR__ . '/../../lib/funct_runtime.php';
+});
+
+beforeEach(function () {
+	$this->timezone = date_default_timezone_get();
+
+	date_default_timezone_set('UTC');
+});
+
+afterEach(function () {
+	date_default_timezone_set($this->timezone);
+});
+
+/**
+ * The shift windows get_type_of_request() returns, as local start times and
+ * lengths in hours.
+ */
+function reportit_test_shifts(string $timezone, string $from, string $to, string $start = '08:00', int $hours = 9, int $first_day = 1, int $last_day = 5): array {
+	$saved = date_default_timezone_get();
+
+	date_default_timezone_set($timezone);
+
+	$f_sp   = strtotime("$from $start");
+	$l_sp   = strtotime("$to $start");
+	$rrd_sp = $f_sp - 86400;
+	$result = get_type_of_request($first_day, $last_day, $f_sp, $l_sp, 0, $hours * 3600, $rrd_sp, $l_sp + 3 * 86400, 300, 1, true);
+	$shifts = [];
+
+	foreach ($result['index'] as $index => $steps) {
+		$shifts[] = date('D m-d H:i', $rrd_sp + ($index - 1) * 300) . ' ' . ($steps * 300 / 3600) . 'h';
+	}
+
+	date_default_timezone_set($saved);
+
+	return $shifts;
+}
+
+describe('working-hours shifts', function () {
+	it('keeps the local shift times after a spring change on a weekend', function () {
+		$shifts = reportit_test_shifts('America/New_York', '2026-03-02', '2026-03-13');
+
+		expect($shifts)->toHaveCount(10)
+			->and($shifts[5])->toBe('Mon 03-09 08:00 9h')
+			->and($shifts[9])->toBe('Fri 03-13 08:00 9h');
+	});
+
+	it('keeps the local shift times after an autumn change', function () {
+		$shifts = reportit_test_shifts('America/New_York', '2026-10-26', '2026-11-06');
+
+		expect($shifts)->toHaveCount(10)
+			->and(array_unique(array_map(fn ($shift) => substr($shift, 10), $shifts)))->toBe(['08:00 9h']);
+	});
+
+	it('lengthens or shortens a shift spanning the change', function () {
+		expect(reportit_test_shifts('Europe/Berlin', '2026-03-28', '2026-03-29', '00:00', 6, 1, 7))->toBe(['Sat 03-28 00:00 6h', 'Sun 03-29 00:00 5h'])
+			->and(reportit_test_shifts('Europe/Berlin', '2026-10-24', '2026-10-25', '00:00', 6, 1, 7))->toBe(['Sat 10-24 00:00 6h', 'Sun 10-25 00:00 7h']);
+	});
+
+	it('steps whole days without daylight saving support', function () {
+		$f_sp   = gmmktime(8, 0, 0, 3, 2, 2026);
+		$result = get_type_of_request(6, 1, $f_sp, $f_sp + 7 * 86400, 17, 9 * 3600, $f_sp, $f_sp + 10 * 86400, 3600, 1, false);
+
+		expect($result['index'])->toBe([1 => 9.0, 121 => 9.0, 145 => 9.0, 169 => 9.0]);
+	});
+
+	it('stops a shift at the end of the data', function () {
+		$f_sp   = gmmktime(8, 0, 0, 3, 2, 2026);
+		$result = get_type_of_request(1, 7, $f_sp, $f_sp + 86400, 17, 9 * 3600, $f_sp, $f_sp + 86400 + 3600, 3600, 1, false);
+
+		expect($result['index'])->toBe([1 => 9.0, 25 => 1.0]);
+	});
+
+	it('returns false when no day of the period is included', function () {
+		$monday = gmmktime(8, 0, 0, 3, 2, 2026);
+
+		expect(get_type_of_request(6, 7, $monday, $monday + 86400, 17, 9 * 3600, $monday, $monday + 86400, 3600, 1, false))->toBeFalse();
+	});
+});
+
+describe('parsing rrdtool fetch output', function () {
+	it('reads the header and the samples whatever the line endings', function (string $eol) {
+		$fetch    = "                 traffic_in          traffic_out$eol$eol" .
+			"1700000300: 1.0000000000e+02 2.0000000000e+02$eol" .
+			"1700000600: -nan 4,5$eol";
+		$rrd_data = [];
+		$template = [];
+
+		transform($fetch, $rrd_data, $template);
+
+		expect($rrd_data['ds_namv'])->toBe(['traffic_in', 'traffic_out'])
+			->and($rrd_data['ds_cnt'])->toBe(2)
+			->and($rrd_data['start'])->toBe(1700000000)
+			->and($rrd_data['end'])->toBe(1700000600)
+			->and($rrd_data['step'])->toBe(300)
+			->and($rrd_data['data'][0])->toBe(100.0)
+			->and(is_nan($rrd_data['data'][2]))->toBeTrue()
+			->and($rrd_data['data'][3])->toBe(4.5);
+	})->with(['unix' => "\n", 'windows' => "\r\n"]);
+
+	it('returns false when rrdtool returned no samples', function () {
+		$rrd_data = [];
+		$template = [];
+
+		expect(transform("traffic_in\n", $rrd_data, $template))->toBeFalse();
+	});
+});
+
+describe('storing the report results', function () {
+	it('hands the report to the report queue for its notifications', function () {
+		if (!defined('CACTI_VERSION')) {
+			define('CACTI_VERSION', '1.2.32');
+		}
+
+		$saved = $GLOBALS['config']['cacti_version'];
+
+		$GLOBALS['config']['cacti_version'] = '1.2.32';
+		$GLOBALS['__test_sql_saves']        = [];
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) {
+			if (strpos($sql, 'user_auth') !== false) {
+				return [];
+			}
+
+			if (strpos($sql, 'reports_queued') !== false) {
+				return ['name' => 'Traffic', 'notification' => '', 'request_type' => 1, 'requested_by' => 'system', 'requested_id' => -1];
+			}
+
+			return ['id' => 3, 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None'];
+		};
+
+		ob_start();
+		$result = reportit_prepare_store_report_results(3, 8, time());
+		ob_end_clean();
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = null;
+		$GLOBALS['config']['cacti_version']      = $saved;
+
+		expect($result)->toBe('')
+			->and($GLOBALS['__test_sql_saves'][0]['table'])->toBe('reports_log')
+			->and($GLOBALS['__test_sql_saves'][0]['row'])->toMatchArray(['name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3]);
+	});
+});
+
+describe('report and template states', function () {
+	afterEach(function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = null;
+	});
+
+	it('reads a locked template as 1 and an unlocked one as 0', function () {
+		foreach (['on' => 1, '1' => 1, '' => 0, false => 0] as $locked => $status) {
+			$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => $locked;
+
+			expect(get_template_status(1))->toBe($status);
+		}
+	});
+
+	it('reads the state of a report, 0 when it is gone', function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => '2';
+		expect(stat_process(1))->toBe(2);
+
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => '';
+		expect(stat_process(1))->toBe(0);
+	});
+});

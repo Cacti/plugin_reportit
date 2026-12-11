@@ -33,6 +33,11 @@ $report_actions = [
 	6 => __('Take Ownership', 'reportit')
 ];
 
+// taking over another user's report is for report managers only
+if (!function_exists('re_admin') || !re_admin()) {
+	unset($report_actions[6]);
+}
+
 $report_states = [
 	'-2' => __('CRASHED', 'reportit'),
 	'-1' => __('FAILED',  'reportit'),
@@ -519,4 +524,4 @@ $form_array_general = [
 	]
 ];
 
-$form_array_general += api_scheduler_form();
+$form_array_general += reportit_scheduler_form();

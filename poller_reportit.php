@@ -37,10 +37,10 @@ $parms = $_SERVER['argv'];
 array_shift($parms);
 
 // ----- Define some variables -----
-$PATH_RID_LOG   = "<a href='./plugins/reportit/reports.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
-$PATH_DID_LOG   = "<a href='./plugins/reportit/reports.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
-$PATH_RID_VIEW  = "<a href='reports.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
-$PATH_DID_VIEW  = "<a href='reports.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
+$PATH_RID_LOG   = "<a href='./plugins/reportit/reportit.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
+$PATH_DID_LOG   = "<a href='./plugins/reportit/reportit.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
+$PATH_RID_VIEW  = "<a href='reportit.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
+$PATH_DID_VIEW  = "<a href='reportit.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
 
 $run_return     = [];
 $run_id         = false;
@@ -142,7 +142,7 @@ if ($schedule == true) {
 	if (cacti_sizeof($pending)) {
 		foreach ($pending as $report) {
 			printf('Running Scheduled report %s with id %s' . PHP_EOL, $report['name'], $report['source_id']);
-			reports_run($report['id']);
+			reportit_reports_run((int) $report['id']);
 		}
 	}
 } elseif ($run_id > 0) {
@@ -443,6 +443,20 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	}
 	// ---------------------------
 
+	// ----- ERROR CHECK: formulas are run with eval(), only valid ones are -----
+	$invalid_formulas = reportit_invalid_formulas((int) $report_definitions['report']['template_id']);
+
+	if (cacti_sizeof($invalid_formulas)) {
+		run_error(12, $report_id, 0, 'Not calculated, the metric formulas ' . implode(', ', array_keys($invalid_formulas)) . ' are not valid');
+
+		in_process($report_id, 0);
+
+		unregister_process('reportit', 'report', $report_id);
+
+		return $run_return;
+	}
+	// ---------------------------
+
 	// ----- Prepare result table -----
 	// First destroy old result table if exists
 	db_execute("DROP TABLE IF EXISTS plugin_reportit_results_$report_id");
@@ -675,7 +689,13 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 			// transform data that has not been fetch via the PHP based RRDtool API
 			foreach ($rrd_data as $rra_index => $data) {
 				if (in_array($rra_index, $valid_rra_indexes, true)) {
-					transform($data, $rrd_data[$rra_index], $report_definitions['template']);
+					// the raw fetch output is replaced by its parsed form
+					$parsed = [];
+
+					transform($data, $parsed, $report_definitions['template']);
+
+					$rrd_data[$rra_index] = $parsed;
+
 					debug($rrd_data[$rra_index], 'Transformed RAW data.');
 				}
 			}
@@ -961,13 +981,12 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 		$report_data = reportit_prepare_store_report_results($report_id, $queue_id, $start_time);
 
 		if ($report_data) {
-			run_error(13, $report_id, 0, "EMAIL: $error");
+			run_error(13, $report_id, 0, "EMAIL: $report_data");
 		}
 
 		// create and send out an email
 //		if (read_config_option('reportit_email') == 'on') {
 //			if ($report_definitions['report']['auto_email'] == 'on') {
-//				$error = send_scheduled_email('0', $report_id);
 //				if ($error) {
 //					run_error(13, $report_id, 0, "EMAIL: $error");
 //				} else {

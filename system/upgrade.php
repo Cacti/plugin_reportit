@@ -34,8 +34,6 @@
  * @return void
  */
 function reportit_system_upgrade(string $old_version): void {
-	require_once(CACTI_PATH_BASE . '/lib/api_scheduler.php');
-
 	$default_engine = db_fetch_row("SHOW GLOBAL VARIABLES LIKE 'default_storage_engine'");
 
 	if (!cacti_sizeof($default_engine)) {
@@ -464,7 +462,7 @@ function reportit_system_upgrade(string $old_version): void {
 								SET sched_type = ?,
 								enabled = ?,
 								recur_every = ?,
-								day_of_week = ?
+								day_of_week = ?,
 								next_start = ?,
 								last_started = ?
 								WHERE id = ?',
@@ -485,7 +483,7 @@ function reportit_system_upgrade(string $old_version): void {
 								SET sched_type = ?,
 								enabled = ?,
 								month = ?,
-								day_of_month = ?
+								day_of_month = ?,
 								next_start = ?,
 								last_started = ?
 								WHERE id = ?',
@@ -506,7 +504,7 @@ function reportit_system_upgrade(string $old_version): void {
 								SET sched_type = ?,
 								enabled = ?,
 								month = ?,
-								day_of_month = ?
+								day_of_month = ?,
 								next_start = ?,
 								last_started = ?
 								WHERE id = ?',
@@ -576,4 +574,110 @@ function reportit_system_upgrade(string $old_version): void {
 
 		reportit_recreate_cache_tables();
 	}
+
+	if (cacti_version_compare($old_version, '4.0', '<')) {
+		/*
+		 * The 2.x schedule migration set no start, which the scheduler needs,
+		 * and seeded next_start with tomorrow whatever the days or months
+		 * were.  The seed becomes the start, and the next run is the first
+		 * one of the schedule from then on.
+		 */
+		$migrated = db_fetch_assoc("SELECT *
+			FROM plugin_reportit_reports
+			WHERE sched_type > 1
+			AND (start_at IS NULL OR start_at = '')");
+
+		foreach ((array) $migrated as $report) {
+			$seed = strtotime((string) $report['next_start']);
+
+			$report['start_at'] = date('Y-m-d H:i:s', $seed !== false && $seed > 0 ? $seed : strtotime('tomorrow'));
+
+			$next = reportit_compat_scheduler_next_run($report, time());
+
+			if ($next === false) {
+				cacti_log(sprintf("WARNING: The schedule of ReportIt Report '%s' RIReport[%d] never runs, so the report was left unscheduled", $report['name'] ?? '', $report['id']), false, 'REPORTIT');
+			}
+
+			db_execute_prepared('UPDATE plugin_reportit_reports
+				SET start_at = ?, next_start = ?
+				WHERE id = ?',
+				[$report['start_at'], $next === false ? '0000-00-00 00:00:00' : date('Y-m-d H:i:s', $next), $report['id']]);
+		}
+
+		// a 3.0 install, unlike a 3.0 upgrade, left out the report's own recipients
+		if (!db_column_exists('plugin_reportit_reports', 'email')) {
+			db_execute('ALTER TABLE plugin_reportit_reports
+				ADD COLUMN `email` text default NULL AFTER email_format,
+				ADD COLUMN `bcc` text default NULL AFTER email');
+		}
+
+		reportit_upgrade_realms();
+	}
+}
+
+/**
+ * Separates the Report Viewing realm from the Create Reports realm.
+ *
+ * Before 4.0 both realms listed view.php, which Cacti cannot tell apart: the
+ * Report Viewing realm was merged into Create Reports on install, so view.php
+ * was only reachable through Create Reports.  Create Reports keeps reportit.php
+ * alone, and the Report Viewing realm, created when it is missing, is given to
+ * every user and group holding Create Reports, so nobody loses access to the
+ * reports.
+ *
+ * @return void
+ */
+function reportit_upgrade_realms(): void {
+	$create = (int) db_fetch_cell_prepared("SELECT id
+		FROM plugin_realms
+		WHERE plugin = ?
+		AND (file LIKE '%reportit.php%' OR file LIKE '%reports.php%')
+		ORDER BY id
+		LIMIT 1",
+		['reportit']);
+
+	if ($create <= 0) {
+		return;
+	}
+
+	db_execute_prepared('UPDATE plugin_realms
+		SET file = ?, display = ?
+		WHERE id = ?',
+		['reportit.php', 'ReportIt - Create Reports', $create]);
+
+	$view = (int) db_fetch_cell_prepared('SELECT id
+		FROM plugin_realms
+		WHERE plugin = ?
+		AND file = ?',
+		['reportit', 'view.php']);
+
+	if ($view <= 0) {
+		$view = (int) sql_save([
+			'id'      => 0,
+			'plugin'  => 'reportit',
+			'file'    => 'view.php',
+			'display' => 'ReportIt - Report Viewing',
+		], 'plugin_realms');
+	}
+
+	// Create Reports no longer reaches view.php, so its holders get Report Viewing, new or not
+	if ($view <= 0) {
+		cacti_log('WARNING: Unable to create the ReportIt - Report Viewing realm', false, 'REPORTIT');
+
+		return;
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO user_auth_realm
+		(realm_id, user_id)
+		SELECT ?, user_id
+		FROM user_auth_realm
+		WHERE realm_id = ?',
+		[$view + 100, $create + 100]);
+
+	db_execute_prepared('INSERT IGNORE INTO user_auth_group_realm
+		(realm_id, group_id)
+		SELECT ?, group_id
+		FROM user_auth_group_realm
+		WHERE realm_id = ?',
+		[$view + 100, $create + 100]);
 }

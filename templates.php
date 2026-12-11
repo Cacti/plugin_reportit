@@ -314,21 +314,21 @@ function template_wizard(string $action): void {
 					}
 
 					print "<tr class='textArea'>
-						<td>$info->name</td>
+						<td>" . html_escape((string) $info->name) . "</td>
 						<td>" . ($report_template->compatible ? __('Yes', 'reportit') : __('No', 'reportit')) . "</td>
-						<td>$info->version</td>
-						<td>$info->author</td>
+						<td>" . html_escape((string) $info->version) . "</td>
+						<td>" . html_escape((string) $info->author) . "</td>
 						<td>";
 
 					$data_templates = $report_template->data_templates;
 
 					if (count($data_templates->children()) == 1) {
 						print "<input type='hidden' name='tds$report_count' id='tds$report_count' value='" .
-							$report_template->data_templates->data_template->id .
+							html_escape((string) $report_template->data_templates->data_template->id) .
 							"' />";
 
 						foreach ($report_template->data_templates->children() as $data_template) {
-							print $data_template->name;
+							print html_escape((string) $data_template->name);
 							/*
 							print "$data_template->name (";
 							$ds=0;
@@ -340,7 +340,7 @@ function template_wizard(string $action): void {
 							*/
 						}
 					} else {
-						$templates_array = xml_to_array($report_template->data_templates, true);
+						$templates_array = reportit_xml_to_array($report_template->data_templates, true);
 						$templates       = [];
 
 						foreach ((is_array($templates_array) ? $templates_array : []) as $template_item) {
@@ -356,7 +356,7 @@ function template_wizard(string $action): void {
 					}
 
 					print "</td>
-						<td>$info->description</td>
+						<td>" . html_escape((string) $info->description) . "</td>
 						</tr>";
 
 					$report_count++;
@@ -450,8 +450,13 @@ function template_import(): void {
 	$report_count = 0;
 
 	foreach (($xml_data !== false ? $xml_data : []) as $report_template) {
-		import_template($report_template, get_request_var('tds' . $report_count));
 		$report_count++;
+
+		$invalid = import_template($report_template, (int) get_filter_request_var('tds' . ($report_count - 1)));
+
+		if (cacti_sizeof($invalid)) {
+			raise_message('reportit_import_' . $report_count, __('Template %s was not imported. Its metric formulas %s are not valid.', $report_count, html_escape(implode(', ', array_keys($invalid))), 'reportit'), MESSAGE_LEVEL_ERROR);
+		}
 	}
 
 	// destroy the template data saved in current session
@@ -1087,12 +1092,12 @@ function form_save(): void {
 				[$post['id']]);
 
 			if ($old != $new) {
-				$dependencies = db_fetch_assoc_prepared("SELECT id, calc_formula
+				$dependencies = db_fetch_assoc_prepared('SELECT id, calc_formula
 					FROM plugin_reportit_measurands
 					WHERE template_id = ?
 					AND id > ?
-					AND calc_formula LIKE '%$old%'",
-					[$post['template_id'], $post['id']]);
+					AND calc_formula LIKE ?',
+					[$post['template_id'], $post['id'], '%' . $old . '%']);
 
 				if (cacti_sizeof($dependencies)) {
 					foreach ($dependencies as $key => $value) {
@@ -1104,12 +1109,12 @@ function form_save(): void {
 
 			// Check if interim results are used in other measurands
 			if (isset_request_var('spanned')) {
-				$count = db_fetch_cell_prepared("SELECT COUNT(*)
+				$count = db_fetch_cell_prepared('SELECT COUNT(*)
 					FROM plugin_reportit_measurands
 					WHERE template_id = ?
 					AND id > ?
-					AND calc_formula LIKE '%$old:%'",
-					[$post['template_id'], $post['id']]);
+					AND calc_formula LIKE ?',
+					[$post['template_id'], $post['id'], '%' . $old . ':%']);
 
 				if ($count != 0) {
 					session_custom_error_message('spanned', __('Interim results are used by other measurands.', 'reportit'));
@@ -1132,6 +1137,8 @@ function form_save(): void {
 		$measurand_data['data_precision'] = isset($post['data_precision']) ? $post['data_precision'] : '';
 
 		if (is_error_message()) {
+			$_SESSION['reportit_measurand_post'] = $measurand_data;
+
 			header('Location: templates.php?action=measurand_edit&tab=measurands&id=' . $post['id'] . '&template_id=' . $post['template_id']);
 		} else {
 			// Save data
@@ -1483,7 +1490,7 @@ function form_actions(): void {
 					[$id]);
 
 				foreach ($template_reports as $key => $value) {
-					$ds_list[$template_identifier][] = "<a href='./reports.php?action=report_edit&id={$template_reports[$key]['id']}'>{$template_reports[$key]['description']}</a>";
+					$ds_list[$template_identifier][] = "<a href='reportit.php?action=report_edit&id={$template_reports[$key]['id']}'>" . html_escape($template_reports[$key]['description']) . '</a>';
 				}
 			}
 		}
@@ -1910,7 +1917,7 @@ function variables(): void {
 
 	$i = 0;
 
-	$header_label = __('Variables [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
+	$header_label = __esc('Variables [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
 
 	form_start('templates.php?tab=variables');
 
@@ -1948,10 +1955,10 @@ function variables(): void {
 
 			form_selectable_cell(filter_value($variable['name'], '', $url), $variable['id']);
 			form_selectable_ecell($variable['abbreviation'], $variable['id']);
-			form_selectable_cell($variable['max_value'], $variable['id']);
-			form_selectable_cell($variable['min_value'], $variable['id']);
-			form_selectable_cell($variable['default_value'], $variable['id']);
-			form_selectable_cell($variable['stepping'], $variable['id']);
+			form_selectable_ecell($variable['max_value'], $variable['id']);
+			form_selectable_ecell($variable['min_value'], $variable['id']);
+			form_selectable_ecell($variable['default_value'], $variable['id']);
+			form_selectable_ecell($variable['stepping'], $variable['id']);
 			form_selectable_cell($var_types[$variable['input_type']], $variable['id'], 'left');
 			form_selectable_cell('<font class="' . $select_options_class . '"><i class="fa ' . $icon . '" aria-hidden="true"></i> ' . (($select_options_count !== false) ? "($select_options_count)" : __('N/A', 'reportit')) . '</font>', $variable['id']);
 
@@ -2021,7 +2028,7 @@ function variable_edit(): void {
 			$variable_data = [];
 		}
 
-		$header_label = __('Variable Configuration [ edit: %s ]', $variable_data['name'], 'reportit');
+		$header_label = __esc('Variable Configuration [ edit: %s ]', $variable_data['name'], 'reportit');
 	} else {
 		$header_label = __('Variable Configuration [new]', 'reportit');
 	}
@@ -2206,10 +2213,19 @@ function measurand_edit(): void {
 			$measurand_data = [];
 		}
 
-		$header_label = __('Metric Configuration [ edit: %s - %s ]', $template['name'], $measurand_data['description'], 'reportit');
+		$header_label = __esc('Metric Configuration [ edit: %s - %s ]', $template['name'] ?? '', $measurand_data['name'] ?? '', 'reportit');
 	} else {
 		$header_label = __('Metric Configuration [new]', 'reportit');
 	}
+
+	// what was entered when the save failed, so it can be corrected
+	if (isset($_SESSION['reportit_measurand_post']) && $_SESSION['reportit_measurand_post']['id'] == $measurand_id) {
+		$measurand_data = array_merge($measurand_data, $_SESSION['reportit_measurand_post']);
+	}
+
+	unset($_SESSION['reportit_measurand_post']);
+
+	session_custom_error_display();
 
 	$form_array = [
 		'id' => [
@@ -2309,7 +2325,7 @@ function measurand_edit(): void {
 			'friendly_name' => __('Calculation Formula', 'reportit'),
 			'description'   => __('The mathematical definition of this measurand. Allowed are all combinations of operators and operands listed below following the rules of mathematics. Use round and square brackets to signify complex terms and the order of operations.', 'reportit'),
 			'method'        => 'custom',
-			'value'         => "<textarea aria-multiline='true' cols='60' rows='5' id='calc_formula' name='calc_formula'>" . (isset($measurand_data['calc_formula']) ? $measurand_data['calc_formula'] : '') . '</textarea>'
+			'value'         => "<textarea aria-multiline='true' cols='60' rows='5' id='calc_formula' name='calc_formula'>" . html_escape($measurand_data['calc_formula'] ?? '') . '</textarea>'
 		],
 		'ops_and_opds' => [
 			'friendly_name' => __('Operators & Operands', 'reportit'),
@@ -2430,7 +2446,7 @@ function measurands(): void {
 
 	$i = 0;
 
-	$header_label = __('Metrics [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
+	$header_label = __esc('Metrics [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
 
 	form_start('templates.php?action=template_edit&tab=measurands&template_id=' . get_request_var('id'));
 
@@ -2457,12 +2473,12 @@ function measurands(): void {
 			form_alternate_row('line' . $measurand['id'], true);
 
 			form_selectable_cell(filter_value($measurand['name'], '', $link), $measurand['id']);
-			form_selectable_cell($measurand['abbreviation'], $measurand['id']);
-			form_selectable_cell($measurand['unit'], $measurand['id']);
+			form_selectable_ecell($measurand['abbreviation'], $measurand['id']);
+			form_selectable_ecell($measurand['unit'], $measurand['id']);
 			form_selectable_cell($consolidation_functions[$measurand['cf']], $measurand['id']);
 			form_selectable_cell(($measurand['visible'] ? '<i class="fa fa-check deviceUp" aria-hidden="true"></i>' : '<i class="fa fa-times deviceDown" aria-hidden="true"></i>'), $measurand['id']);
 			form_selectable_cell(($measurand['spanned'] ? '<i class="fa fa-check deviceUp" aria-hidden="true"></i>' : '<i class="fa fa-times deviceDown" aria-hidden="true"></i>'), $measurand['id']);
-			form_selectable_cell($measurand['calc_formula'], $measurand['id']);
+			form_selectable_ecell($measurand['calc_formula'], $measurand['id']);
 
 			form_checkbox_cell($measurand['description'], $measurand['id']);
 

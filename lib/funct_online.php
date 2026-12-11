@@ -82,7 +82,8 @@ function my_report(int $report_id, bool $public = false): void {
 			die_html_custom_error('Not existing');
 		}
 
-		if ($user_id !== $user['user_id']) {
+		// the database returns the owner as a string
+		if ((int) $user_id !== (int) $user['user_id']) {
 			if (re_admin()) {
 				return;
 			}

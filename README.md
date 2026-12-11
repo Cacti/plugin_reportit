@@ -1,9 +1,10 @@
 # ReportIt
 
 ReportIt creates tabular reports from RRD data using configurable templates,
-measurands and reporting periods. The 3.0 development branch uses Cacti’s report
+measurands and reporting periods. The 4.0 development branch uses Cacti’s report
 queue for scheduled execution and notification delivery, including notification
-lists, direct email recipients and BCC.
+lists, direct email recipients and BCC. On Cacti 1.2, which has no report queue
+or scheduler of its own, ReportIt brings its own copy of both.
 
 ## Versions and compatibility
 
@@ -11,7 +12,7 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_reportit/blob/develop/INFO) | 3.0 | 1.3.0 |
+| [Source branch](https://github.com/Cacti/plugin_reportit/blob/develop/INFO) | 4.0 | 1.2.32 |
 | [Published v1.1.4](https://github.com/Cacti/plugin_reportit/releases/tag/v1.1.4) | 1.1.4 | 1.2.27 |
 
 Use the published release’s assets and tagged documentation when installing that
@@ -72,7 +73,8 @@ and the tagged README for the published 1.1.4 package.
 
 Before you install "ReportIt", check the following requirements:
 
-* **This 3.0 source branch: Cacti 1.3.0 or later**, as declared in `INFO`.
+* **This 4.0 source branch: Cacti 1.2.32 or later**, as declared in `INFO`,
+  including Cacti 1.3.
 * **Published 1.1.4: Cacti 1.2.27 or later**, as declared in its release tag.
 * **This source branch: PHP 8.3 or later**, as required by
   [composer.json](https://github.com/Cacti/plugin_reportit/blob/develop/composer.json). Cacti's own extension and database
@@ -160,9 +162,14 @@ Manual is in file MANUAL.PDF
 
 The plugin registers three realms that can be assigned to users or groups:
 
-* ReportIt - Report Viewing
-* ReportIt - Create Reports
-* ReportIt - Manage Reports
+* ReportIt - Report Viewing (`view.php`)
+* ReportIt - Create Reports (`reportit.php`)
+* ReportIt - Manage Reports (`templates.php`)
+
+Before 4.0, Report Viewing was merged into Create Reports on install. The 4.0
+upgrade separates them again and gives Report Viewing to every user and group
+that holds Create Reports, so nobody loses access. Users who only need to view
+reports can now be given Report Viewing alone.
 
 ## Authors
 

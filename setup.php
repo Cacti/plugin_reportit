@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once(__DIR__ . '/lib/funct_compat.php');
+
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
  * Cacti versions. Newer Cacti releases enforce a Content-Security-Policy that
@@ -57,7 +59,7 @@ function plugin_reportit_install(): void {
 	api_plugin_register_hook('reportit', 'clog_regex_array',      'reportit_clog_regex_array',     'setup.php');
 
 	api_plugin_register_realm('reportit', 'view.php', 'ReportIt - Report Viewing', 1);
-	api_plugin_register_realm('reportit', 'reportit.php,view.php', 'ReportIt - Create Reports', 1);
+	api_plugin_register_realm('reportit', 'reportit.php', 'ReportIt - Create Reports', 1);
 	api_plugin_register_realm('reportit', 'templates.php', 'ReportIt - Manage Reports', 1);
 
 	$realm_array = [
@@ -67,6 +69,11 @@ function plugin_reportit_install(): void {
 	];
 
 	reportit_system_setup();
+
+	// Cacti 1.3 provides the report queue, Cacti 1.2 does not
+	if (reportit_cacti_pre13()) {
+		reportit_create_report_queue_tables();
+	}
 }
 
 /**
@@ -734,7 +741,6 @@ function reportit_define_constants(): void {
  * @return void
  */
 function reportit_poller_bottom(): void {
-	require_once(CACTI_PATH_LIBRARY . '/api_scheduler.php');
 	require_once(CACTI_PATH_LIBRARY . '/reports.php');
 
 	$str   = '';
@@ -801,7 +807,9 @@ function reportit_poller_bottom(): void {
 
 	if (empty($lastrun)) {
 		set_config_option('reportit_lastrun', $now);
-		exit(0);
+
+		// this runs inside the Cacti poller, which must not be ended here
+		return;
 	}
 
 	set_config_option('reportit_lastrun', $now);
@@ -816,13 +824,15 @@ function reportit_poller_bottom(): void {
 
 	if (cacti_sizeof($reports)) {
 		foreach ($reports as $report) {
-			if (api_scheduler_is_time_to_start($report, 'plugin_reportit_reports')) {
+			if (reportit_scheduler_is_time_to_start($report)) {
 				reports_log('Reports processing report: ' . $report['name'], true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
 
 				$queued[] = reportit_schedule_report($report);
 			}
 		}
 	}
+
+	$scheduled = cacti_sizeof($queued);
 
 	if (cacti_sizeof($queued)) {
 		exec_background($php_binary, CACTI_PATH_BASE . '/plugins/reportit/poller_reportit.php --scheduled');
@@ -888,7 +898,7 @@ function reportit_schedule_report(&$report) {
 		$emails = explode(',', $report['email']);
 		$emails = array_map('trim', $emails);
 
-		$to_emails += $emails;
+		$to_emails = array_merge($to_emails, $emails);
 	}
 
 	if ($report['bcc'] != '') {
@@ -919,7 +929,7 @@ function reportit_schedule_report(&$report) {
 		$notification['notification_list']['from']     = $from;
 	}
 
-	return reports_queue($name, 1, 'reportit', $id, $command, $notification);
+	return reportit_reports_queue($name, 1, 'reportit', (int) $id, $command, $notification);
 }
 
 /**
