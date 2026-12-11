@@ -446,7 +446,7 @@ function reportit_compat_scheduler_javascript(): void {
 	$min_start = intval(ceil(time() / 300)) * 300;
 
 	?>
-	<script type='text/javascript'>
+	<script type='text/javascript' <?php print plugin_reportit_csp_nonce(); ?>>
 	$(function() {
 		var multiselects = <?php print json_encode($multiselects); ?>;
 

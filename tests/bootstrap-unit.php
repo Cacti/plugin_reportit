@@ -199,6 +199,15 @@ if (!defined('REPORTIT_USER_ADMIN')) {
 	define('REPORTIT_USER_ADMIN', 1);
 }
 
+// the realms lib/const_reports.php looks up, whatever test loads it first
+if (!defined('REPORTIT_USER_OWNER')) {
+	define('REPORTIT_USER_OWNER', 2);
+}
+
+if (!defined('REPORTIT_USER_VIEWER')) {
+	define('REPORTIT_USER_VIEWER', 3);
+}
+
 // The plugin's own session helpers, for user 1; with the database stubs above
 // user_auth_realm() finds no realm.
 $_SESSION['sess_user_id'] = 1;

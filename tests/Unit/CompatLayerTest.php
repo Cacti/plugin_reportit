@@ -170,6 +170,7 @@ describe('the scheduler form', function () {
 		expect($script)->toContain('"day_of_week":[7,"Select the days(s) of the week",54,90,385]')
 			->toContain('{"2":"Rerun Every X Days","3":"Rerun Every X Weeks","6":"Rerun Every X Hours"}')
 			->toContain('datetimepicker')
+			->toContain("<script type='text/javascript' ")
 			->toContain("label.data('original')");
 	});
 });

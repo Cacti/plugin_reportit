@@ -526,7 +526,7 @@ function get_prepared_data(array &$rrd_data, array &$rrd_ad_data, int $rrd_ds_cn
  */
 function strtoNaN(&$value): void {
 	$value = str_replace(',', '.', (string) $value);
-	$value = (is_numeric($value)) ? doubleval($value) : REPORTIT_NAN;
+	$value = (is_numeric($value)) ? (float) $value : REPORTIT_NAN;
 }
 
 /**
