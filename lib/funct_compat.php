@@ -562,7 +562,7 @@ function reportit_compat_scheduler_augment_save(array $save, array $post): array
  */
 function reportit_compat_scheduler_is_time_to_start(array $schedule, string $table): bool {
 	$now   = time();
-	$start = strtotime((string) ($schedule['start_at'] ?? ''));
+	$start = reportit_compat_scheduler_start($schedule);
 
 	// a manual schedule, or one whose start is unreadable or still ahead, is not due
 	if ($schedule['sched_type'] == 1 || $start === false || $start > $now) {
@@ -625,6 +625,26 @@ function reportit_compat_scheduler_unchanged(array $save): bool {
 }
 
 /**
+ * When a schedule starts.
+ *
+ * Reports migrated from 2.x had no start, only a next start, which then
+ * stands for it.
+ *
+ * @param array $schedule The schedule.
+ *
+ * @return int|false The start, or false when it cannot be read.
+ */
+function reportit_compat_scheduler_start(array $schedule): int|false {
+	$start_at = (string) ($schedule['start_at'] ?? '');
+
+	if ($start_at == '' && !empty($schedule['next_start']) && $schedule['next_start'] != '0000-00-00 00:00:00') {
+		$start_at = (string) $schedule['next_start'];
+	}
+
+	return strtotime($start_at);
+}
+
+/**
  * The first run of a schedule after a point in time, and never before the
  * schedule starts.
  *
@@ -634,7 +654,7 @@ function reportit_compat_scheduler_unchanged(array $save): bool {
  * @return int|false The run, or false when there is none.
  */
 function reportit_compat_scheduler_next_run(array $schedule, int $after): int|false {
-	$start = strtotime((string) ($schedule['start_at'] ?? ''));
+	$start = reportit_compat_scheduler_start($schedule);
 
 	if ($start === false) {
 		return false;
@@ -719,7 +739,7 @@ function reportit_compat_scheduler_set_next_start(string $table, int $id, int $n
 
 /**
  * Cacti 1.2 copy of api_scheduler_calculate_next_start(): the first monthly
- * run after $now, this year or next.
+ * run after $now, looking far enough ahead for 29 February.
  *
  * @param array $schedule The schedule.
  * @param int   $now      The time a run has to be later than.
@@ -729,14 +749,16 @@ function reportit_compat_scheduler_set_next_start(string $table, int $id, int $n
 function reportit_compat_scheduler_calculate_next_start(array $schedule, int $now): int|false {
 	$year = (int) date('Y', $now);
 
-	// without trying next year every date is past by December
-	$next = reportit_compat_scheduler_next_start_in_year($schedule, $year, $now);
+	// 29 February can be eight years away, across a century that is no leap year
+	for ($try = $year; $try <= $year + 8; $try++) {
+		$next = reportit_compat_scheduler_next_start_in_year($schedule, $try, $now);
 
-	if ($next === false) {
-		$next = reportit_compat_scheduler_next_start_in_year($schedule, $year + 1, $now);
+		if ($next !== false) {
+			return $next;
+		}
 	}
 
-	return $next;
+	return false;
 }
 
 /**

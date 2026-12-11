@@ -125,7 +125,12 @@ describe('splitting the report realms on upgrade to 4.0', function () {
 
 		reportit_system_upgrade('3.0');
 
-		$writes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared'));
+		$writes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'start_at') === false));
+		$starts = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'SET start_at') !== false));
+
+		expect($starts)->toHaveCount(1)
+			->and($starts[0]['sql'])->toContain("start_at IS NULL OR start_at = ''")
+			->and($starts[0]['params'][0])->toEndWith('00:00:00');
 
 		expect($writes[0]['params'])->toBe(['reportit.php', 'ReportIt - Create Reports', 5])
 			->and($GLOBALS['__test_sql_saves'][0]['row'])->toMatchArray(['plugin' => 'reportit', 'file' => 'view.php', 'display' => 'ReportIt - Report Viewing'])
@@ -135,13 +140,13 @@ describe('splitting the report realms on upgrade to 4.0', function () {
 			->and($writes[2]['params'])->toBe([107, 105]);
 	});
 
-	it('leaves an existing Report Viewing realm alone', function () {
+	it('keeps an existing Report Viewing realm and still gives it to the holders of Create Reports', function () {
 		reportit_test_realms(5, 6);
 
 		reportit_upgrade_realms();
 
 		expect($GLOBALS['__test_sql_saves'])->toBeEmpty()
-			->and($GLOBALS['__test_db_calls'])->toHaveCount(1);
+			->and(array_column($GLOBALS['__test_db_calls'], 'params'))->toBe([['reportit.php', 'ReportIt - Create Reports', 5], [106, 105], [106, 105]]);
 	});
 
 	it('does nothing without a Create Reports realm, and grants nothing when Report Viewing cannot be created', function () {

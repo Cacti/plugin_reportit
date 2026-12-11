@@ -156,6 +156,15 @@ describe('reportit_invalid_formulas', function () {
 		expect(reportit_invalid_formulas(3))->toBe([]);
 	});
 
+	it('refuses an abbreviation that is not letters and digits, as it becomes a formula token', function () {
+		reportit_test_template_rows([
+			['id' => 1, 'abbreviation' => 'abs(-2)', 'calc_formula' => 'f_avg'],
+			['id' => 2, 'abbreviation' => 'OK', 'calc_formula' => 'f_avg'],
+		]);
+
+		expect(reportit_invalid_formulas(3))->toBe(['abs(-2)' => 'Invalid abbreviation']);
+	});
+
 	it('refuses a formula with anything else, and an empty one', function () {
 		reportit_test_template_rows([
 			['id' => 1, 'abbreviation' => 'AVG', 'calc_formula' => "f_avg+system('id')"],
@@ -172,7 +181,7 @@ describe('reportit_invalid_formulas', function () {
 });
 
 describe('importing a template', function () {
-	function reportit_test_import(string $formula): array {
+	function reportit_test_import(string $formula, string $abbreviation = 'AVG'): array {
 		$GLOBALS['__test_sql_save_return'] = 9;
 
 		$lookups = [];
@@ -187,13 +196,13 @@ describe('importing a template', function () {
 			if (strpos($sql, 'calc_formula') !== false) {
 				$saved = array_values(array_filter($GLOBALS['__test_sql_saves'], fn ($save) => $save['table'] == 'plugin_reportit_measurands'));
 
-				return [['id' => 9, 'abbreviation' => 'AVG', 'calc_formula' => $saved[0]['row']['calc_formula']]];
+				return [['id' => 9, 'abbreviation' => $saved[0]['row']['abbreviation'], 'calc_formula' => $saved[0]['row']['calc_formula']]];
 			}
 
 			return strpos($sql, 'FROM plugin_reportit_variables') !== false ? [['abbreviation' => 'c9v']] : [];
 		};
 
-		$xml = simplexml_load_string(reportit_test_template_xml($formula));
+		$xml = simplexml_load_string(str_replace('<abbreviation>AVG</abbreviation>', '<abbreviation>' . htmlspecialchars($abbreviation) . '</abbreviation>', reportit_test_template_xml($formula)));
 
 		$invalid = import_template($xml->report_template, 77);
 
@@ -208,6 +217,12 @@ describe('importing a template', function () {
 		expect($invalid)->toBe([])
 			->and($deletes)->toBeEmpty()
 			->and($lookups)->toBe([[77, 'traffic_in'], [77, 'overall']]);
+	});
+
+	it('removes a template again when an abbreviation could call a function', function () {
+		[$invalid] = reportit_test_import('f_avg', 'abs(-2)');
+
+		expect(array_keys($invalid))->toBe(['abs(-2)']);
 	});
 
 	it('removes a template again when a formula is not valid', function () {

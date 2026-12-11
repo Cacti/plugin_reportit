@@ -576,6 +576,13 @@ function reportit_system_upgrade(string $old_version): void {
 	}
 
 	if (cacti_version_compare($old_version, '4.0', '<')) {
+		// the 2.x schedule migration set no start, which the scheduler needs
+		db_execute_prepared("UPDATE plugin_reportit_reports
+			SET start_at = IF(next_start > '1971-01-01', DATE_FORMAT(next_start, '%Y-%m-%d %H:%i:%s'), ?)
+			WHERE sched_type > 1
+			AND (start_at IS NULL OR start_at = '')",
+			[date('Y-m-d 00:00:00', time() + 86400)]);
+
 		// a 3.0 install, unlike a 3.0 upgrade, left out the report's own recipients
 		if (!db_column_exists('plugin_reportit_reports', 'email')) {
 			db_execute('ALTER TABLE plugin_reportit_reports
@@ -593,8 +600,9 @@ function reportit_system_upgrade(string $old_version): void {
  * Before 4.0 both realms listed view.php, which Cacti cannot tell apart: the
  * Report Viewing realm was merged into Create Reports on install, so view.php
  * was only reachable through Create Reports.  Create Reports keeps reportit.php
- * alone, and a Report Viewing realm with view.php is created for every user and
- * group holding Create Reports, so nobody loses access to the reports.
+ * alone, and the Report Viewing realm, created when it is missing, is given to
+ * every user and group holding Create Reports, so nobody loses access to the
+ * reports.
  *
  * @return void
  */
@@ -622,17 +630,16 @@ function reportit_upgrade_realms(): void {
 		AND file = ?',
 		['reportit', 'view.php']);
 
-	if ($view > 0) {
-		return;
+	if ($view <= 0) {
+		$view = (int) sql_save([
+			'id'      => 0,
+			'plugin'  => 'reportit',
+			'file'    => 'view.php',
+			'display' => 'ReportIt - Report Viewing',
+		], 'plugin_realms');
 	}
 
-	$view = (int) sql_save([
-		'id'      => 0,
-		'plugin'  => 'reportit',
-		'file'    => 'view.php',
-		'display' => 'ReportIt - Report Viewing',
-	], 'plugin_realms');
-
+	// Create Reports no longer reaches view.php, so its holders get Report Viewing, new or not
 	if ($view <= 0) {
 		cacti_log('WARNING: Unable to create the ReportIt - Report Viewing realm', false, 'REPORTIT');
 

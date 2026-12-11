@@ -282,6 +282,16 @@ describe('the next run of a schedule', function () {
 			->and(reportit_test_next_run(['sched_type' => 4, 'month' => '7', 'day_of_month' => '1', 'start_at' => '2028-06-01 06:00:00'], '2026-03-02 09:00'))->toBe('Sat 2028-07-01 06:00');
 	});
 
+	it('finds 29 February in the next leap year, past a century that is not one', function () {
+		expect(reportit_test_next_run(['sched_type' => 4, 'month' => '2', 'day_of_month' => '29'], '2026-03-02 09:00'))->toBe('Tue 2028-02-29 08:00')
+			->and(reportit_test_next_run(['sched_type' => 4, 'month' => '2', 'day_of_month' => '29', 'start_at' => '2096-03-01 08:00:00'], '2096-03-01 09:00'))->toBe('Fri 2104-02-29 08:00');
+	});
+
+	it('takes the next start for the start of a report migrated without one', function () {
+		expect(reportit_test_next_run(['sched_type' => 2, 'start_at' => null, 'next_start' => '2026-03-05 06:00:00'], '2026-03-06 07:00'))->toBe('Sat 2026-03-07 06:00')
+			->and(reportit_test_next_run(['sched_type' => 2, 'start_at' => '', 'next_start' => '0000-00-00 00:00:00'], '2026-03-06 07:00'))->toBe('none');
+	});
+
 	it('has no run for a manual schedule or an unreadable start', function () {
 		expect(reportit_test_next_run(['sched_type' => 1], '2026-03-02 09:00'))->toBe('none')
 			->and(reportit_test_next_run(['sched_type' => 2, 'start_at' => 'never'], '2026-03-02 09:00'))->toBe('none');
@@ -317,8 +327,9 @@ describe('checking whether a schedule is due', function () {
 			->and(strtotime(reportit_test_db_writes()[0]['params'][0]))->toBeGreaterThan(strtotime($now));
 	});
 
-	it('runs a report never checked before from its start', function () {
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 6, 'recur_every' => 1, 'start_at' => '2020-01-01 00:00', 'next_start' => null], 't'))->toBeTrue();
+	it('runs a report never checked before from its start, and a migrated one from its next start', function () {
+		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 6, 'recur_every' => 1, 'start_at' => '2020-01-01 00:00', 'next_start' => null], 't'))->toBeTrue()
+			->and(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 2, 'recur_every' => 1, 'start_at' => null, 'next_start' => date('Y-m-d H:i:s', time() - 60)], 't'))->toBeTrue();
 	});
 
 	it('does not start a report before its run, or one that has no following run', function () {

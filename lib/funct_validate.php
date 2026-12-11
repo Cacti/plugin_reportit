@@ -241,7 +241,14 @@ function reportit_invalid_formulas(int $template_id): array {
 	foreach ((array) $measurands as $measurand) {
 		$formula = str_replace([' ', "\r\n", "\n"], '', (string) $measurand['calc_formula']);
 
-		$result = $formula == '' ? 'Empty formula' : validate_calc_formula($formula, get_interim_results((int) $measurand['id'], $template_id), $variables, $dq_variables);
+		// abbreviations become formula tokens, so they take the metric form's rule too
+		if (!preg_match('/^[a-zA-Z0-9]+$/', (string) $measurand['abbreviation'])) {
+			$result = 'Invalid abbreviation';
+		} elseif ($formula == '') {
+			$result = 'Empty formula';
+		} else {
+			$result = validate_calc_formula($formula, get_interim_results((int) $measurand['id'], $template_id), $variables, $dq_variables);
+		}
 
 		if ($result != 'VALID') {
 			$invalid[$measurand['abbreviation']] = $result;

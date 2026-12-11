@@ -2,7 +2,7 @@
 
 --- 4.0 ---
 
-* security: Check every metric formula of an imported template with the metric form's validator and remove the template again when one is refused, and check the formulas before a report runs, since formulas are calculated with eval(); a Manage Reports user could otherwise run commands on the Cacti server through an uploaded template
+* security: Check every metric formula and abbreviation of an imported template with the metric form's rules and remove the template again when one is refused, and check the formulas before a report runs, since formulas are calculated with eval(); a Manage Reports user could otherwise run commands on the Cacti server through an uploaded template
 * security: Write only numbers into a metric formula when it is calculated, so maxValue, maxRRDValue and the data query variables, which come from what a device reports over SNMP, can no longer carry code into eval(); compare in f_cmp() without eval()
 * security: Bind the data template id and data source names of an uploaded template instead of placing them in the SQL text, which let a Manage Reports user read the user table through the import summary
 * security: Let a Create Reports user run, delete, duplicate, enable, disable and edit the data items of only their own reports through the bulk actions, and offer Take Ownership only to report managers
@@ -23,6 +23,7 @@
 * issue: Rename xml_to_array() to reportit_xml_to_array(), which clashed with the function of the same name in Cacti's lib/import.php
 * issue: Fix every report run stopping with a TypeError in get_template_status() and in the rrdtool fetch parsing, which also got the plugin disabled
 * issue: Fix saving a report with Public or Sliding Time Frame unchecked, and let Up To The Day of Calculation be cleared again
+* issue: Give the reports migrated from 2.x the start their schedule migration left out, so the scheduler runs them
 * issue: Add the report email and bcc columns that a fresh 3.0 install left out, which the scheduler and the Email tab need
 * issue: Stop the poller hook ending the Cacti poller on its first run
 * issue: Fix the legacy weekly, monthly and quarterly schedule migration, which failed on missing commas and left those reports unscheduled
