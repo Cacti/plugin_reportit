@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "ምንም ሪፖርቶች የሉም"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "ፈቃድ የለውም"
 
@@ -1851,10 +1855,6 @@ msgstr "ንዑስ ርዕስ (አማራጭ)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "የሚከተለው የፈረቃ ሰዓት መረጃዎ የሚመሰረትበትን የሰዓት ሰቅ ይምረጡ።"
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
