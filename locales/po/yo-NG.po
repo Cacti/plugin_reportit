@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Kò sí àwọn ìjábọ̀"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Kò Ní Àṣẹ"
 
@@ -1851,10 +1855,6 @@ msgstr "Àkọlé Kékeré (àṣàyàn)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Yan agbègbè àkókò tí àlàyé àkókò ìṣípòpadà rẹ tó tẹ̀lé yóò dá lé."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
