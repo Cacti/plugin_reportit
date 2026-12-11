@@ -735,7 +735,7 @@ function reportit_compat_scheduler_set_next_start(string $table, int $id, int $n
 	db_execute_prepared("UPDATE $table
 		SET next_start = ?
 		WHERE id = ?",
-		[date('Y-m-d H:i', $next), $id]);
+		[date('Y-m-d H:i:s', $next), $id]);
 }
 
 /**

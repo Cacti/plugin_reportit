@@ -316,9 +316,11 @@ describe('checking whether a schedule is due', function () {
 
 		$write = reportit_test_db_writes()[0];
 
+		// with its seconds, so a check before them does not run it early and again
 		expect($write['sql'])->toContain('UPDATE plugin_reportit_reports')
 			->and($write['params'][1])->toBe(7)
-			->and(strtotime($write['params'][0]))->toBeGreaterThan(time() - 60);
+			->and(strtotime($write['params'][0]))->toBeGreaterThan(time() - 60)
+			->and(substr($write['params'][0], -2))->toBe(date('s', $start));
 	});
 
 	it('starts a report at the exact second of its run', function () {
