@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Tsy misy tatitra"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Tsy nahazo alalana"
 
@@ -1851,10 +1855,6 @@ msgstr "Zana-dohateny (tsy voatery)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Misafidiana ny faritr'ora hifotoran'ny fampahalalana momba ny fotoana fiasana manaraka."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
