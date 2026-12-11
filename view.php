@@ -391,8 +391,8 @@ function standard(): void {
 			form_alternate_row();
 
 			form_selectable_cell(filter_value($report['name'], get_request_var('filter'), $link), $ownerId);
-			form_selectable_cell(other_name($ownerId), $ownerId);
-			form_selectable_cell($report['template_description'], $ownerId);
+			form_selectable_ecell(other_name($ownerId), $ownerId);
+			form_selectable_ecell($report['template_description'], $ownerId);
 			form_selectable_cell(date(config_date_format(), strtotime($report['start_date'])) . ' - ' . date(config_date_format(), strtotime($report['end_date'])), $ownerId);
 			form_selectable_cell($report['last_started'], $ownerId);
 			form_selectable_cell(sprintf('%01.1f', $report['last_runtime']), $ownerId, '', 'right');

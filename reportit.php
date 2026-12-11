@@ -1573,7 +1573,7 @@ function report_edit(): void {
 						form_selectable_cell('<span class="accessRestricted">' . __('Not Included in Report', 'reportit') . '</span>', $rrd['id']);
 					}
 
-					form_selectable_cell($rrd['description'], $rrd['id']);
+					form_selectable_ecell($rrd['description'], $rrd['id']);
 
 					if ($rrd['start_time'] != '') {
 						form_selectable_cell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);

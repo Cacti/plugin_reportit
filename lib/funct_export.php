@@ -751,7 +751,7 @@ function new_worksheet(array &$data, string &$styles): string {
 	ob_start();
 
 	// worksheet header
-	print "\t<Worksheet ss:Name='{$report_data['description']}'>$eol";
+	print "\t<Worksheet ss:Name='" . htmlspecialchars((string) $report_data['description'], ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>$eol";
 	print "\t\t<Table ss:StyleID='theme_1'>$eol";
 
 	// report header
@@ -871,6 +871,9 @@ function sml_cell($data, bool $row = false, $styleID = false): string {
 	$data_style = is_numeric($data) ? " ss:Type='Number'" : " ss:Type='String'";
 
 	$cell_style = ($styleID == false) ? '' : " ss:StyleID='$styleID'";
+
+	// cells carry report, template, variable and data source names as text
+	$data = htmlspecialchars((string) $data, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 	// form cell output
 	$cell = "\t\t\t\t<Cell $cell_style>$eol\t\t\t\t\t<Data $data_style>$data</Data>$eol\t\t\t\t</Cell>$eol";
