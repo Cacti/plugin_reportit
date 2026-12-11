@@ -1490,7 +1490,7 @@ function form_actions(): void {
 					[$id]);
 
 				foreach ($template_reports as $key => $value) {
-					$ds_list[$template_identifier][] = "<a href='./reports.php?action=report_edit&id={$template_reports[$key]['id']}'>{$template_reports[$key]['description']}</a>";
+					$ds_list[$template_identifier][] = "<a href='./reports.php?action=report_edit&id={$template_reports[$key]['id']}'>" . html_escape($template_reports[$key]['description']) . '</a>';
 				}
 			}
 		}
@@ -1917,7 +1917,7 @@ function variables(): void {
 
 	$i = 0;
 
-	$header_label = __('Variables [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
+	$header_label = __esc('Variables [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
 
 	form_start('templates.php?tab=variables');
 
@@ -2446,7 +2446,7 @@ function measurands(): void {
 
 	$i = 0;
 
-	$header_label = __('Metrics [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
+	$header_label = __esc('Metrics [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
 
 	form_start('templates.php?action=template_edit&tab=measurands&template_id=' . get_request_var('id'));
 

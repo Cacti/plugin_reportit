@@ -1146,7 +1146,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 			$description = (is_array($report_ds_alias) && array_key_exists($datasource, $report_ds_alias))
 				? ($report_ds_alias[$datasource] != '') ? $report_ds_alias[$datasource] : $datasource : $datasource;
 
-			html_start_box(__('Data Source: %s', $description, 'reportit'), '100%', false, 3, 'center', '');
+			html_start_box(__esc('Data Source: %s', $description, 'reportit'), '100%', false, 3, 'center', '');
 
 			$name = ($datasource != 'overall') ? $rs_description : $ov_description;
 

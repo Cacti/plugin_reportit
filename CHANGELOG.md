@@ -8,6 +8,7 @@
 * security: Let a Create Reports user run, delete, duplicate, enable, disable and edit the data items of only their own reports through the bulk actions, and offer Take Ownership only to report managers
 * security: Allow a report export only to the users who may view the report, and only in a listed format
 * security: Escape report, recipient, data source, metric and variable names on the report, report edit, email, metric and variable pages and in the report graph
+* security: Escape report, template and data source names in page titles and on the data source copy and template delete confirmation pages
 * security: Anchor the tab check of the report pages and escape the tab when it is printed, which allowed reflected script
 * security: Sort the report list only by a listed column, which allowed SQL in the sort column
 * security: Escape the metric formula in its edit textarea, and bind the metric abbreviation in the formula dependency lookups instead of placing it in the SQL text
