@@ -308,6 +308,7 @@ function reportit_e2e_cleanup(): void {
 	reportit_e2e_exec("DELETE FROM plugin_reportit_variables WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_data_source_items WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_measurands WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
+	reportit_e2e_exec("DELETE FROM plugin_reportit_data_items WHERE report_id IN (SELECT id FROM plugin_reportit_reports WHERE name LIKE 'e2e-reportit%')");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_reports WHERE name LIKE 'e2e-reportit%'");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%'");
 	reportit_e2e_exec('DELETE FROM data_template_rrd WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
@@ -396,6 +397,7 @@ beforeAll(function () {
 
 	reportit_e2e_make_user('e2e_reportit_admin', [$console, $templates, $reports, $viewing]);
 	reportit_e2e_make_user('e2e_reportit_console', [$console]);
+	reportit_e2e_make_user('e2e_reportit_owner', [$console, $reports, $viewing]);
 });
 
 afterAll(function () {
@@ -406,6 +408,7 @@ afterAll(function () {
 	reportit_e2e_cleanup();
 	reportit_e2e_drop_user('e2e_reportit_admin');
 	reportit_e2e_drop_user('e2e_reportit_console');
+	reportit_e2e_drop_user('e2e_reportit_owner');
 });
 
 beforeEach(function () {
@@ -619,5 +622,78 @@ describe('the confirmation pages', function () {
 
 		expect($result['body'])->toContain('e2e-reportit-&lt;b id=rpt-x&gt;r&lt;/b&gt;')
 			->not->toContain('<b id=rpt-x>');
+	});
+});
+
+describe('the report actions of a user who creates reports but does not manage them', function () {
+	beforeEach(function () {
+		$template = reportit_e2e_make_template('e2e-reportit-actions', $this->sources);
+
+		$this->owner  = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_owner']);
+		$this->admin  = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_admin']);
+		$this->mine   = reportit_e2e_make_report('e2e-reportit-mine', $this->owner, $template);
+		$this->theirs = reportit_e2e_make_report('e2e-reportit-theirs', $this->admin, $template);
+
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET enabled = 'on' WHERE id IN (?, ?)", [$this->mine, $this->theirs]);
+	});
+
+	/**
+	 * Submits a confirmed bulk action on the report list as the report owner.
+	 *
+	 * @param int[] $reports
+	 */
+	function reportit_e2e_owner_action(string $action, array $reports): array {
+		return reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php', [
+			'action'         => 'actions',
+			'tab'            => 'general',
+			'drp_action'     => $action,
+			'selected_items' => serialize(array_map('strval', $reports)),
+		]);
+	}
+
+	function reportit_e2e_report_state(int $report): array {
+		return reportit_e2e_rows('SELECT user_id, enabled FROM plugin_reportit_reports WHERE id = ?', [$report])[0];
+	}
+
+	it('acts on their own report', function () {
+		$result = reportit_e2e_owner_action('4', [$this->mine]);
+
+		expect($result['status'])->toBe(302)
+			->and(reportit_e2e_report_state($this->mine)['enabled'])->toBe('');
+	});
+
+	it('refuses another user\'s report, alone or with their own, and changes neither', function (bool $with_own) {
+		$result = reportit_e2e_owner_action('4', $with_own ? [$this->mine, $this->theirs] : [$this->theirs]);
+
+		expect($result['body'])->toContain('Permission denied')
+			->and(reportit_e2e_report_state($this->mine)['enabled'])->toBe('on')
+			->and(reportit_e2e_report_state($this->theirs)['enabled'])->toBe('on');
+	})->with(['alone' => false, 'with their own' => true]);
+
+	it('refuses Take Ownership, even of their own report', function () {
+		$result = reportit_e2e_owner_action('6', [$this->theirs]);
+
+		expect($result['body'])->toContain('Permission denied')
+			->and((int) reportit_e2e_report_state($this->theirs)['user_id'])->toBe($this->admin);
+
+		$result = reportit_e2e_owner_action('6', [$this->mine]);
+
+		expect($result['body'])->toContain('Permission denied')
+			->and((int) reportit_e2e_report_state($this->mine)['user_id'])->toBe($this->owner);
+	});
+
+	it('refuses to change the data items of another user\'s report', function () {
+		reportit_e2e_exec('INSERT INTO plugin_reportit_data_items (id, report_id, description) VALUES (?, ?, ?)', [990001, $this->theirs, 'e2e-item']);
+
+		$result = reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php?tab=items&id=' . $this->theirs, [
+			'action'         => 'actions',
+			'tab'            => 'items',
+			'id'             => (string) $this->theirs,
+			'drp_action'     => '1',
+			'selected_items' => serialize(['990001']),
+		]);
+
+		expect($result['body'])->toContain('Permission denied')
+			->and((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_data_items WHERE report_id = ?', [$this->theirs]))->toBe(1);
 	});
 });

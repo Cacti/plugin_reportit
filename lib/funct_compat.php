@@ -495,7 +495,8 @@ function reportit_compat_scheduler_javascript(): void {
 		var labels    = <?php print json_encode($labels); ?>;
 		var label     = $('#row_recur_every').find('div:first');
 
-		toggleFields({
+		// Cacti 1.2 has no toggleFields(), so show and hide the rows directly
+		$.each({
 			start_at: schedType > 1,
 			recur_every: (schedType > 1 && schedType < 4) || schedType == 6,
 			day_of_week: schedType == 3,
@@ -503,6 +504,8 @@ function reportit_compat_scheduler_javascript(): void {
 			day_of_month: schedType == 4,
 			monthly_week: schedType == 5,
 			monthly_day: schedType == 5,
+		}, function(field, show) {
+			$('#row_' + field).toggle(show);
 		});
 
 		if (label.data('original') === undefined) {
@@ -796,7 +799,7 @@ function reportit_compat_scheduler_calculate_next_start(array $schedule, int $no
 function reportit_compat_scheduler_next_start_in_year(array $schedule, int $year, int $now): int|false {
 	$weeks = [1 => 'first', 2 => 'second', 3 => 'third', 4 => 'fourth', 32 => 'last'];
 	$days  = [1 => 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-	$time  = getdate((int) strtotime((string) $schedule['start_at']));
+	$time  = getdate((int) reportit_compat_scheduler_start($schedule));
 	$dates = [];
 
 	$selected = static fn (string $field): array => array_map('intval', explode(',', (string) ($schedule[$field] ?? '')));

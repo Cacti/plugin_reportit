@@ -299,7 +299,9 @@ describe('the next run of a schedule', function () {
 
 	it('takes the next start for the start of a report migrated without one', function () {
 		expect(reportit_test_next_run(['sched_type' => 2, 'start_at' => null, 'next_start' => '2026-03-05 06:00:00'], '2026-03-06 07:00'))->toBe('Sat 2026-03-07 06:00')
-			->and(reportit_test_next_run(['sched_type' => 2, 'start_at' => '', 'next_start' => '0000-00-00 00:00:00'], '2026-03-06 07:00'))->toBe('none');
+			->and(reportit_test_next_run(['sched_type' => 2, 'start_at' => '', 'next_start' => '0000-00-00 00:00:00'], '2026-03-06 07:00'))->toBe('none')
+			->and(reportit_test_next_run(['sched_type' => 4, 'month' => '4', 'day_of_month' => '1', 'start_at' => '', 'next_start' => '2026-03-05 06:00:00'], '2026-03-06 07:00'))->toBe('Wed 2026-04-01 06:00')
+			->and(reportit_test_next_run(['sched_type' => 5, 'month' => '4', 'monthly_week' => '1', 'monthly_day' => '2', 'start_at' => '', 'next_start' => '2026-03-05 06:00:00'], '2026-03-06 07:00'))->toBe('Mon 2026-04-06 06:00');
 	});
 
 	it('has no run for a manual schedule or an unreadable start', function () {
