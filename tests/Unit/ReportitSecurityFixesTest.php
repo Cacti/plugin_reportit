@@ -79,7 +79,8 @@ function reportit_test_template_xml(string $formula, string|int $data_template_i
 
 		validate_xml_template($template, $valid, $checksum);
 
-		$template->reportit->addChild('hash', md5($checksum));
+		// the template format checksums its sections with md5, this only reproduces it
+		$template->reportit->addChild('hash', md5($checksum)); // NOSONAR
 	}
 
 	return (string) $xml->asXML();
@@ -91,6 +92,8 @@ describe('formula variables', function () {
 			->and(reportit_formula_value(2.5))->toBe('2.5')
 			->and(reportit_formula_value('1e3'))->toBe('1000')
 			->and(reportit_formula_value(REPORTIT_NAN))->toBe('NAN')
+			->and(reportit_formula_value(INF))->toBe('INF')
+			->and(reportit_formula_value(-INF))->toBe('-INF')
 			->and(reportit_formula_value("1+system('id')"))->toBe('NAN')
 			->and(reportit_formula_value(null))->toBe('NAN');
 	});

@@ -800,7 +800,22 @@ function f_uq(&$array, &$p_cache) {
  * @return string The number, or NAN.
  */
 function reportit_formula_value($value): string {
-	return is_numeric($value) ? (string) (0 + $value) : 'NAN';
+	if (!is_numeric($value)) {
+		return 'NAN';
+	}
+
+	$number = 0 + $value;
+
+	// written by name, PHP 8.5 warns when NAN or INF is cast to a string
+	if (is_float($number) && is_nan($number)) {
+		return 'NAN';
+	}
+
+	if (is_float($number) && is_infinite($number)) {
+		return $number > 0 ? 'INF' : '-INF';
+	}
+
+	return (string) $number;
 }
 
 // compare function
