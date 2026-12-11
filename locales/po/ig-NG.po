@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Enweghị akụkọ"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Enweghị Ikike"
 
@@ -1851,10 +1855,6 @@ msgstr "Isiokwu Nta (nhọrọ)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Họrọ mpaghara oge nke ozi oge ngbanwe gị na-esote ga-adabere na ya."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
