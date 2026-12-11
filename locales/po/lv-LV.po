@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Nav atskaišu"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Nav autorizēts"
 
@@ -1851,10 +1855,6 @@ msgstr "Apakšvirsraksts (neobligāts)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Atlasiet laika joslu, uz kuru balstīsies tālāk norādītā maiņas laika informācija."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
