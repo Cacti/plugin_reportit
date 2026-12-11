@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-09-28 16:07-0400\n"
+"POT-Creation-Date: 2026-12-10 20:59-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Somali\n"
@@ -232,15 +232,15 @@ msgstr "Sannadkii Ugu Dambeeyay"
 msgid "Last 2 Years"
 msgstr "2-dii Sano ee Ugu Dambeeyay"
 
-#: include/global_arrays.php lib/const_reports.php
+#: include/global_arrays.php lib/const_reports.php lib/funct_compat.php
 msgid "Daily"
 msgstr "Maalinle"
 
-#: include/global_arrays.php lib/const_reports.php
+#: include/global_arrays.php lib/const_reports.php lib/funct_compat.php
 msgid "Weekly"
 msgstr "Toddobaadle"
 
-#: include/global_arrays.php lib/const_reports.php
+#: include/global_arrays.php lib/const_reports.php lib/funct_compat.php
 msgid "Monthly"
 msgstr "Bille"
 
@@ -962,31 +962,38 @@ msgstr "Socda"
 msgid "- No template available -"
 msgstr "- Qaab-dhismeed lama heli karo -"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Monday"
 msgstr "Isniin"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Tuesday"
 msgstr "Talaado"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Wednesday"
 msgstr "Arbaco"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Thursday"
 msgstr "Khamiis"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Friday"
 msgstr "Jimco"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Saturday"
 msgstr "Sabti"
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Sunday"
 msgstr "Axad"
 
@@ -1332,6 +1339,234 @@ msgstr "Wadarta"
 msgid "Average"
 msgstr "Celcelis"
 
+#: lib/funct_compat.php
+msgid "Manual"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Hourly"
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Monthly"
+msgid "Monthly on Day"
+msgstr "Bille"
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Last Run"
+msgid "Last"
+msgstr "Fulintii Ugu Dambeysay"
+
+#: lib/funct_compat.php reportit.php
+msgid "Schedule"
+msgstr "Jadwalka"
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Schedule"
+msgid "Schedule Type"
+msgstr "Jadwalka"
+
+#: lib/funct_compat.php
+msgid "How often the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Working Time"
+msgid "Starting Date/Time"
+msgstr "Waqtiga Shaqada"
+
+#: lib/funct_compat.php
+msgid "When the Report first runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun the Report every X."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Days of Week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Day(s) of the week the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Months of Year"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Month(s) of the Year the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "January"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "February"
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Search"
+msgid "March"
+msgstr "Raadi"
+
+#: lib/funct_compat.php
+msgid "April"
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Monday"
+msgid "May"
+msgstr "Isniin"
+
+#: lib/funct_compat.php
+msgid "June"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "July"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "August"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "September"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "October"
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Numbers"
+msgid "November"
+msgstr "Tirooyinka"
+
+#: lib/funct_compat.php
+msgid "December"
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "Last Month"
+msgid "Days of Month"
+msgstr "Bishii Ugu Dambeysay"
+
+#: lib/funct_compat.php
+msgid "What Day(s) of the Month the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Week(s) of Month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Week(s) of the Month the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "First"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Second"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Third"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Day(s) of Week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Run Limit"
+msgstr ""
+
+#: lib/funct_compat.php
+#, fuzzy
+#| msgid "The name of this Report Template."
+msgid "The longest the Report may run."
+msgstr "Magaca Qaab-dhismeedkan Warbixinta."
+
+#: lib/funct_compat.php
+msgid "Select the days(s) of the week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the month(s) of the year"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the day(s) of the month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the week(s) of the month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the day(s) of the week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every X Days"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every X Weeks"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every X Hours"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "ERROR: You must specify the day of the week.  Disabling Report %s!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "ERROR: You must specify both the Months and Days of Month.  Disabling Report %s!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "ERROR: You must specify the Months, Weeks of Months, and Days of Week.  Disabling Report %s!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "The Report '%s' from source %s with id %s is scheduled to run!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "Cacti %s"
+msgstr ""
+
 #: lib/funct_export.php
 msgid "Report title"
 msgstr "Cinwaanka warbixinta"
@@ -1489,10 +1724,6 @@ msgid "Period %s From - To"
 msgstr "Muddada %s Laga bilaabo - Ilaa"
 
 #: reportit.php
-msgid "Schedule"
-msgstr "Jadwalka"
-
-#: reportit.php
 msgid "State"
 msgstr "Gobolka"
 
@@ -1620,6 +1851,10 @@ msgstr "Cinwaan-hoosaad (ikhtiyaari)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Dooro aagga saacadda ee macluumaadkaaga waqtiga shaqada (shifttime) ee soo socda uu ku salaysnaan doono."
+
+#: reportit.php
+msgid "Permission denied"
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1945,6 +2180,11 @@ msgstr "Haa"
 #: templates.php
 msgid "No Compatible Templates Found"
 msgstr "Ma Jiraan Qaab-dhismeedyada Ku Habboon ee La Helay"
+
+#: templates.php
+#, php-format
+msgid "Template %s was not imported. Its metric formulas %s are not valid."
+msgstr ""
 
 #: templates.php
 msgctxt "Button: import button"
@@ -2301,6 +2541,10 @@ msgid "No Metrics Found"
 msgstr "Halbeegyo Lama Helin"
 
 #: view.php
+msgid "Invalid export format"
+msgstr ""
+
+#: view.php
 msgid "Reports Filter"
 msgstr "Shaandheeyaha Warbixinada"
 
@@ -2405,4 +2649,3 @@ msgstr "Boos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Natiijooyinka [%s]"
-
