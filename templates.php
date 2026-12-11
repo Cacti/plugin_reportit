@@ -314,21 +314,21 @@ function template_wizard(string $action): void {
 					}
 
 					print "<tr class='textArea'>
-						<td>$info->name</td>
+						<td>" . html_escape((string) $info->name) . "</td>
 						<td>" . ($report_template->compatible ? __('Yes', 'reportit') : __('No', 'reportit')) . "</td>
-						<td>$info->version</td>
-						<td>$info->author</td>
+						<td>" . html_escape((string) $info->version) . "</td>
+						<td>" . html_escape((string) $info->author) . "</td>
 						<td>";
 
 					$data_templates = $report_template->data_templates;
 
 					if (count($data_templates->children()) == 1) {
 						print "<input type='hidden' name='tds$report_count' id='tds$report_count' value='" .
-							$report_template->data_templates->data_template->id .
+							html_escape((string) $report_template->data_templates->data_template->id) .
 							"' />";
 
 						foreach ($report_template->data_templates->children() as $data_template) {
-							print $data_template->name;
+							print html_escape((string) $data_template->name);
 							/*
 							print "$data_template->name (";
 							$ds=0;
@@ -356,7 +356,7 @@ function template_wizard(string $action): void {
 					}
 
 					print "</td>
-						<td>$info->description</td>
+						<td>" . html_escape((string) $info->description) . "</td>
 						</tr>";
 
 					$report_count++;
@@ -1490,7 +1490,7 @@ function form_actions(): void {
 					[$id]);
 
 				foreach ($template_reports as $key => $value) {
-					$ds_list[$template_identifier][] = "<a href='./reports.php?action=report_edit&id={$template_reports[$key]['id']}'>{$template_reports[$key]['description']}</a>";
+					$ds_list[$template_identifier][] = "<a href='reportit.php?action=report_edit&id={$template_reports[$key]['id']}'>" . html_escape($template_reports[$key]['description']) . '</a>';
 				}
 			}
 		}
@@ -1917,7 +1917,7 @@ function variables(): void {
 
 	$i = 0;
 
-	$header_label = __('Variables [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
+	$header_label = __esc('Variables [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
 
 	form_start('templates.php?tab=variables');
 
@@ -1955,10 +1955,10 @@ function variables(): void {
 
 			form_selectable_cell(filter_value($variable['name'], '', $url), $variable['id']);
 			form_selectable_ecell($variable['abbreviation'], $variable['id']);
-			form_selectable_cell($variable['max_value'], $variable['id']);
-			form_selectable_cell($variable['min_value'], $variable['id']);
-			form_selectable_cell($variable['default_value'], $variable['id']);
-			form_selectable_cell($variable['stepping'], $variable['id']);
+			form_selectable_ecell($variable['max_value'], $variable['id']);
+			form_selectable_ecell($variable['min_value'], $variable['id']);
+			form_selectable_ecell($variable['default_value'], $variable['id']);
+			form_selectable_ecell($variable['stepping'], $variable['id']);
 			form_selectable_cell($var_types[$variable['input_type']], $variable['id'], 'left');
 			form_selectable_cell('<font class="' . $select_options_class . '"><i class="fa ' . $icon . '" aria-hidden="true"></i> ' . (($select_options_count !== false) ? "($select_options_count)" : __('N/A', 'reportit')) . '</font>', $variable['id']);
 
@@ -2446,7 +2446,7 @@ function measurands(): void {
 
 	$i = 0;
 
-	$header_label = __('Metrics [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
+	$header_label = __esc('Metrics [ Template: %s - %s ]', $template['name'], $template['description'], 'reportit');
 
 	form_start('templates.php?action=template_edit&tab=measurands&template_id=' . get_request_var('id'));
 
@@ -2473,12 +2473,12 @@ function measurands(): void {
 			form_alternate_row('line' . $measurand['id'], true);
 
 			form_selectable_cell(filter_value($measurand['name'], '', $link), $measurand['id']);
-			form_selectable_cell($measurand['abbreviation'], $measurand['id']);
-			form_selectable_cell($measurand['unit'], $measurand['id']);
+			form_selectable_ecell($measurand['abbreviation'], $measurand['id']);
+			form_selectable_ecell($measurand['unit'], $measurand['id']);
 			form_selectable_cell($consolidation_functions[$measurand['cf']], $measurand['id']);
 			form_selectable_cell(($measurand['visible'] ? '<i class="fa fa-check deviceUp" aria-hidden="true"></i>' : '<i class="fa fa-times deviceDown" aria-hidden="true"></i>'), $measurand['id']);
 			form_selectable_cell(($measurand['spanned'] ? '<i class="fa fa-check deviceUp" aria-hidden="true"></i>' : '<i class="fa fa-times deviceDown" aria-hidden="true"></i>'), $measurand['id']);
-			form_selectable_cell($measurand['calc_formula'], $measurand['id']);
+			form_selectable_ecell($measurand['calc_formula'], $measurand['id']);
 
 			form_checkbox_cell($measurand['description'], $measurand['id']);
 

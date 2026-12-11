@@ -37,10 +37,10 @@ $parms = $_SERVER['argv'];
 array_shift($parms);
 
 // ----- Define some variables -----
-$PATH_RID_LOG   = "<a href='./plugins/reportit/reports.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
-$PATH_DID_LOG   = "<a href='./plugins/reportit/reports.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
-$PATH_RID_VIEW  = "<a href='reports.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
-$PATH_DID_VIEW  = "<a href='reports.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
+$PATH_RID_LOG   = "<a href='./plugins/reportit/reportit.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
+$PATH_DID_LOG   = "<a href='./plugins/reportit/reportit.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
+$PATH_RID_VIEW  = "<a href='reportit.php?action=report_edit&tab=general&id=<RID>'><RID></a>";
+$PATH_DID_VIEW  = "<a href='reportit.php?action=rrdlist_edit&tab=items&id=<DID>&report_id=<RID>'><DID></a>";
 
 $run_return     = [];
 $run_id         = false;

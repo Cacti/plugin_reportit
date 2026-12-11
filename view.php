@@ -391,8 +391,8 @@ function standard(): void {
 			form_alternate_row();
 
 			form_selectable_cell(filter_value($report['name'], get_request_var('filter'), $link), $ownerId);
-			form_selectable_cell(other_name($ownerId), $ownerId);
-			form_selectable_cell($report['template_description'], $ownerId);
+			form_selectable_ecell(other_name($ownerId), $ownerId);
+			form_selectable_ecell($report['template_description'], $ownerId);
 			form_selectable_cell(date(config_date_format(), strtotime($report['start_date'])) . ' - ' . date(config_date_format(), strtotime($report['end_date'])), $ownerId);
 			form_selectable_cell($report['last_started'], $ownerId);
 			form_selectable_cell(sprintf('%01.1f', $report['last_runtime']), $ownerId, '', 'right');
@@ -1146,7 +1146,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 			$description = (is_array($report_ds_alias) && array_key_exists($datasource, $report_ds_alias))
 				? ($report_ds_alias[$datasource] != '') ? $report_ds_alias[$datasource] : $datasource : $datasource;
 
-			html_start_box(__('Data Source: %s', $description, 'reportit'), '100%', false, 3, 'center', '');
+			html_start_box(__esc('Data Source: %s', $description, 'reportit'), '100%', false, 3, 'center', '');
 
 			$name = ($datasource != 'overall') ? $rs_description : $ov_description;
 

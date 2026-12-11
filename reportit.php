@@ -1573,7 +1573,7 @@ function report_edit(): void {
 						form_selectable_cell('<span class="accessRestricted">' . __('Not Included in Report', 'reportit') . '</span>', $rrd['id']);
 					}
 
-					form_selectable_cell($rrd['description'], $rrd['id']);
+					form_selectable_ecell($rrd['description'], $rrd['id']);
 
 					if ($rrd['start_time'] != '') {
 						form_selectable_cell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);
@@ -1781,7 +1781,7 @@ function rrdlist_edit(): void {
 		set_request_var('report_id', $rrdlist_data['report_id']);
 	}
 
-	$header_label = __('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
+	$header_label = __esc('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
 
 	// start with HTML output
 
@@ -2172,7 +2172,7 @@ function form_actions(): void {
 
 				print __('Selected Data Source as Reference:', 'reportit');
 
-				print '<b><br>&#160' . $rrd_settings[0]['name_cache'] . '</b><p></p>';
+				print '<b><br>&#160' . html_escape($rrd_settings[0]['name_cache']) . '</b><p></p>';
 				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . $rrd_settings[0]['timezone'] . '</b><p></p>';
 				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_day'] . '-' . $rrd_settings[0]['end_day']) . '</b><p></p>';
 				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_time'] . '-' . $rrd_settings[0]['end_time']) . '</b><p></p>';
