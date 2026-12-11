@@ -386,7 +386,7 @@ function get_type_of_request(int $startday, int $endday, int $f_sp, int $l_sp, i
 	 */
 	$first = getdate($f_sp);
 
-	for ($day = 0; ; $day++) {
+	for ($day = 0;; $day++) {
 		if ($dst_support) {
 			$day_sp = mktime($first['hours'], $first['minutes'], $first['seconds'], $first['mon'], $first['mday'] + $day, $first['year']);
 			$day_ep = mktime($first['hours'], $first['minutes'], $first['seconds'] + $shift_duration, $first['mon'], $first['mday'] + $day, $first['year']);

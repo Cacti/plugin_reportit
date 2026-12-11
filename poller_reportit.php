@@ -675,7 +675,13 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 			// transform data that has not been fetch via the PHP based RRDtool API
 			foreach ($rrd_data as $rra_index => $data) {
 				if (in_array($rra_index, $valid_rra_indexes, true)) {
-					transform($data, $rrd_data[$rra_index], $report_definitions['template']);
+					// the raw fetch output is replaced by its parsed form
+					$parsed = [];
+
+					transform($data, $parsed, $report_definitions['template']);
+
+					$rrd_data[$rra_index] = $parsed;
+
 					debug($rrd_data[$rra_index], 'Transformed RAW data.');
 				}
 			}

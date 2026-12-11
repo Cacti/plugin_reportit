@@ -1087,11 +1087,11 @@ function form_save(): void {
 				[$post['id']]);
 
 			if ($old != $new) {
-				$dependencies = db_fetch_assoc_prepared("SELECT id, calc_formula
+				$dependencies = db_fetch_assoc_prepared('SELECT id, calc_formula
 					FROM plugin_reportit_measurands
 					WHERE template_id = ?
 					AND id > ?
-					AND calc_formula LIKE ?",
+					AND calc_formula LIKE ?',
 					[$post['template_id'], $post['id'], '%' . $old . '%']);
 
 				if (cacti_sizeof($dependencies)) {
@@ -1104,11 +1104,11 @@ function form_save(): void {
 
 			// Check if interim results are used in other measurands
 			if (isset_request_var('spanned')) {
-				$count = db_fetch_cell_prepared("SELECT COUNT(*)
+				$count = db_fetch_cell_prepared('SELECT COUNT(*)
 					FROM plugin_reportit_measurands
 					WHERE template_id = ?
 					AND id > ?
-					AND calc_formula LIKE ?",
+					AND calc_formula LIKE ?',
 					[$post['template_id'], $post['id'], '%' . $old . ':%']);
 
 				if ($count != 0) {

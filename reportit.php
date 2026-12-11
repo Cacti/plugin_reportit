@@ -884,18 +884,15 @@ function form_save(): void {
 			$report_data['user_id']          = isset($post['owner']) ? $post['owner'] : '';
 			$report_data['name']             = $post['name'];
 			$report_data['template_id']      = $post['template_id'];
-			$report_data['public']           = $post['public'];
+			$report_data['public']           = (isset($post['public']) ? 'on' : '');
 
 			$report_data['preset_timespan']  = isset($post['preset_timespan']) ? $timespans[$post['preset_timespan']] : '';
 
 			$report_data['start_date']       = $post['start_date'];
 			$report_data['end_date']         = $post['end_date'];
 
-			$report_data['sliding']          = $post['sliding'];
-
-			if (isset($post['present'])) {
-				$report_data['present']      = $post['present'];
-			}
+			$report_data['sliding']          = (isset($post['sliding']) ? 'on' : '');
+			$report_data['present']          = (isset($post['present']) ? 'on' : '');
 
 			$report_data['enabled']          = (isset($post['enabled']) ? 'on' : '');
 			$report_data['autorrdlist']      = (isset($post['autorrdlist']) ? 'on' : '');

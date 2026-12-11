@@ -158,3 +158,25 @@ describe('storing the report results', function () {
 			->and($GLOBALS['__test_sql_saves'][0]['row'])->toMatchArray(['name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3]);
 	});
 });
+
+describe('report and template states', function () {
+	afterEach(function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = null;
+	});
+
+	it('reads a locked template as 1 and an unlocked one as 0', function () {
+		foreach (['on' => 1, '1' => 1, '' => 0, false => 0] as $locked => $status) {
+			$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => $locked;
+
+			expect(get_template_status(1))->toBe($status);
+		}
+	});
+
+	it('reads the state of a report, 0 when it is gone', function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => '2';
+		expect(stat_process(1))->toBe(2);
+
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => '';
+		expect(stat_process(1))->toBe(0);
+	});
+});

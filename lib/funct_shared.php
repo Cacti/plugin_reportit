@@ -949,16 +949,16 @@ function get_possible_data_query_variables(int $template_id): array {
  *
  * @param int $template_id The template id to check.
  *
- * @return int '1' if locked, otherwise a falsy/empty value.
+ * @return int 1 if locked, otherwise 0.
  */
 function get_template_status(int $template_id): int {
-	// Returns '1' if the template has been locked.
-	$status = db_fetch_cell_prepared('SELECT locked
+	// locked is a checkbox, 'on' or ''; releases before 1.0 stored '1'
+	$status = (string) db_fetch_cell_prepared('SELECT locked
 		FROM plugin_reportit_templates
 		WHERE id = ?',
 		[$template_id]);
 
-	return $status;
+	return ($status == 'on' || $status == '1') ? 1 : 0;
 }
 
 /**
@@ -992,7 +992,7 @@ function in_process(int $report_id, int $status = 1): void {
 function stat_process(int $report_id): int {
 	$sql = 'SELECT state FROM plugin_reportit_reports WHERE id = ?';
 
-	return db_fetch_cell_prepared($sql, [$report_id]);
+	return (int) db_fetch_cell_prepared($sql, [$report_id]);
 }
 
 /**

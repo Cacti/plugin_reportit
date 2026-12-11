@@ -576,6 +576,13 @@ function reportit_system_upgrade(string $old_version): void {
 	}
 
 	if (cacti_version_compare($old_version, '4.0', '<')) {
+		// a 3.0 install, unlike a 3.0 upgrade, left out the report's own recipients
+		if (!db_column_exists('plugin_reportit_reports', 'email')) {
+			db_execute('ALTER TABLE plugin_reportit_reports
+				ADD COLUMN `email` text default NULL AFTER email_format,
+				ADD COLUMN `bcc` text default NULL AFTER email');
+		}
+
 		reportit_upgrade_realms();
 	}
 }

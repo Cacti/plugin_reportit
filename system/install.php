@@ -221,6 +221,8 @@ function reportit_system_install(): void {
 	$data['columns'][] = ['name' => 'email_body', 'type' => 'varchar(1000)', 'NULL' => false, 'default' => ''];
 	$data['columns'][] = ['name' => 'email_format', 'type' => 'varchar(255)', 'NULL' => false, 'default' => ''];
 	$data['columns'][] = ['name' => 'notify_list', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0'];
+	$data['columns'][] = ['name' => 'email', 'type' => 'text', 'NULL' => true];
+	$data['columns'][] = ['name' => 'bcc', 'type' => 'text', 'NULL' => true];
 	$data['columns'][] = ['name' => 'subhead', 'type' => 'varchar(255)', 'NULL' => false, 'default' => ''];
 	$data['columns'][] = ['name' => 'graph_permission', 'type' => 'varchar(2)', 'NULL' => false, 'default' => 'on'];
 	$data['primary']   = 'id';

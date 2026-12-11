@@ -164,7 +164,7 @@ describe('the scheduler form', function () {
 
 		expect($script)->toContain('"day_of_week":[7,"Select the days(s) of the week",54,90,385]')
 			->toContain('{"2":"Rerun Every X Days","3":"Rerun Every X Weeks","6":"Rerun Every X Hours"}')
-			->toContain("datetimepicker")
+			->toContain('datetimepicker')
 			->toContain("label.data('original')");
 	});
 });
@@ -425,7 +425,7 @@ describe('notifying and logging a report', function () {
 
 		expect($log['table'])->toBe('reports_log')
 			->and($log['row'])->toMatchArray(['name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3, 'report_raw_data' => '{"rows":1}', 'send_type' => 1])
-			->and(json_decode(base64_decode($log['row']['report_attachments']), true)[0])->toMatchArray(['attachment' => 'csv', 'inline' => 'inline']);
+			->and(json_decode(base64_decode($log['row']['report_attachments'], true), true)[0])->toMatchArray(['attachment' => 'csv', 'inline' => 'inline']);
 	});
 
 	it('skips the notifications it cannot send, and still logs the output', function () {
