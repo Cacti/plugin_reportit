@@ -113,6 +113,10 @@ if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = []) {
 		$GLOBALS['__test_db_calls'][] = ['fn' => 'db_fetch_assoc_prepared', 'sql' => $sql, 'params' => $params];
 
+		if (isset($GLOBALS['__test_db_fetch_assoc_prepared']) && is_callable($GLOBALS['__test_db_fetch_assoc_prepared'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_assoc_prepared'], $sql, $params);
+		}
+
 		return $GLOBALS['__test_db_fetch_assoc_return'];
 	}
 }
@@ -195,17 +199,11 @@ if (!defined('REPORTIT_USER_ADMIN')) {
 	define('REPORTIT_USER_ADMIN', 1);
 }
 
-if (!function_exists('user_auth_realm')) {
-	function user_auth_realm($realm, $user_id = 0) {
-		return false;
-	}
-}
+// The plugin's own session helpers, for user 1; with the database stubs above
+// user_auth_realm() finds no realm.
+$_SESSION['sess_user_id'] = 1;
 
-if (!function_exists('my_id')) {
-	function my_id() {
-		return 1;
-	}
-}
+require_once dirname(__DIR__) . '/lib/funct_online.php';
 
 if (!function_exists('api_plugin_db_add_column')) {
 	function api_plugin_db_add_column($plugin, $table, $data) {
@@ -396,8 +394,9 @@ if (!defined('CACTI_PATH_BASE')) {
 
 /*
  * Cacti's library, as the plugin requires it through CACTI_PATH_LIBRARY: the
- * scheduler is core's own, which only declares functions, while reports.php
- * and poller.php are left empty so the unit process keeps the stubs above.
+ * scheduler and xml.php are core's own, which only declare functions, while
+ * reports.php and poller.php are left empty so the unit process keeps the
+ * stubs above.
  */
 if (!defined('CACTI_PATH_LIBRARY')) {
 	$library = sys_get_temp_dir() . '/reportit-unit-lib-' . getmypid();
@@ -406,9 +405,11 @@ if (!defined('CACTI_PATH_LIBRARY')) {
 		mkdir($library);
 	}
 
-	$scheduler = CACTI_PATH_BASE . '/lib/api_scheduler.php';
+	foreach (['api_scheduler.php', 'xml.php'] as $file) {
+		$core = CACTI_PATH_BASE . '/lib/' . $file;
 
-	file_put_contents($library . '/api_scheduler.php', '<?php' . PHP_EOL . (is_file($scheduler) ? 'require_once ' . var_export($scheduler, true) . ';' : '') . PHP_EOL);
+		file_put_contents($library . '/' . $file, '<?php' . PHP_EOL . (is_file($core) ? 'require_once ' . var_export($core, true) . ';' : '') . PHP_EOL);
+	}
 	file_put_contents($library . '/reports.php', '<?php' . PHP_EOL);
 	file_put_contents($library . '/poller.php', '<?php' . PHP_EOL);
 

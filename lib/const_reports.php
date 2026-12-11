@@ -33,6 +33,11 @@ $report_actions = [
 	6 => __('Take Ownership', 'reportit')
 ];
 
+// taking over another user's report is for report managers only
+if (!function_exists('re_admin') || !re_admin()) {
+	unset($report_actions[6]);
+}
+
 $report_states = [
 	'-2' => __('CRASHED', 'reportit'),
 	'-1' => __('FAILED',  'reportit'),

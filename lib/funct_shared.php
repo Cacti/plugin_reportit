@@ -1814,7 +1814,7 @@ function xml_to_string($xml_object, bool $keep_spaces = true): string {
  * @return array|string The converted array, or an empty string if
  *                      $xml_object is falsy.
  */
-function xml_to_array($xml_object, bool $indexed = false, bool $log = false): array|string {
+function reportit_xml_to_array($xml_object, bool $indexed = false, bool $log = false): array|string {
 	static $indent = -1;
 
 	$indent++;
@@ -1832,7 +1832,7 @@ function xml_to_array($xml_object, bool $indexed = false, bool $log = false): ar
 		if (count($node->children()) == 0) {
 			$out[$node->getName()] = strval($node);
 		} else {
-			$out[$node->getName()][] = xml_to_array($node);
+			$out[$node->getName()][] = reportit_xml_to_array($node);
 		}
 
 		/*
@@ -2082,19 +2082,21 @@ function clean_xml_waste(array &$array, string $replace = ''): void {
  * @param int              $data_template_id The Cacti data template id the new
  *                                           report template should be based on.
  *
- * @return void
+ * @return array The reason each refused metric formula was refused, keyed by
+ *               the metric abbreviation; the template is not kept when one is
+ *               refused.
  */
-function import_template($report_template, int $data_template_id): void {
+function import_template($report_template, int $data_template_id): array {
 	$values		 = '';
 	$columns	 = '';
 	$old		    = [];
 	$new		    = [];
 
 	// foreach ($xml_data[0] as $report_template) {
-	$template_data              = xml_to_array($report_template->{'settings'});
-	$template_variables         = xml_to_array($report_template->variables, true);
-	$template_measurands        = xml_to_array($report_template->measurands, true);
-	$template_data_source_items = xml_to_array($report_template->data_source_items, true);
+	$template_data              = reportit_xml_to_array($report_template->{'settings'});
+	$template_variables         = reportit_xml_to_array($report_template->variables, true);
+	$template_measurands        = reportit_xml_to_array($report_template->measurands, true);
+	$template_data_source_items = reportit_xml_to_array($report_template->data_source_items, true);
 
 	if (!is_array($template_data)) {
 		$template_data = [];
@@ -2153,10 +2155,23 @@ function import_template($report_template, int $data_template_id): void {
 				WHERE local_data_id = 0
 				AND data_template_id = ?
 				AND data_source_name = ?',
-			[get_request_var('data_template'), $ds_item['data_source_name']]);
+			[$data_template_id, $ds_item['data_source_name']]);
 
 		$ds_item['template_id'] = $template_id;
 
 		sql_save($ds_item, 'plugin_reportit_data_source_items', ['id', 'template_id'], false);
 	}
+
+	// formulas are run with eval(), so one the metric form would refuse is not imported
+	$invalid = reportit_invalid_formulas((int) $template_id);
+
+	if (cacti_sizeof($invalid)) {
+		foreach (['plugin_reportit_measurands', 'plugin_reportit_variables', 'plugin_reportit_data_source_items'] as $table) {
+			db_execute_prepared("DELETE FROM $table WHERE template_id = ?", [$template_id]);
+		}
+
+		db_execute_prepared('DELETE FROM plugin_reportit_templates WHERE id = ?', [$template_id]);
+	}
+
+	return $invalid;
 }

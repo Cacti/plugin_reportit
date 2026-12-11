@@ -443,6 +443,20 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	}
 	// ---------------------------
 
+	// ----- ERROR CHECK: formulas are run with eval(), only valid ones are -----
+	$invalid_formulas = reportit_invalid_formulas((int) $report_definitions['report']['template_id']);
+
+	if (cacti_sizeof($invalid_formulas)) {
+		run_error(12, $report_id, 0, 'Not calculated, the metric formulas ' . implode(', ', array_keys($invalid_formulas)) . ' are not valid');
+
+		in_process($report_id, 0);
+
+		unregister_process('reportit', 'report', $report_id);
+
+		return $run_return;
+	}
+	// ---------------------------
+
 	// ----- Prepare result table -----
 	// First destroy old result table if exists
 	db_execute("DROP TABLE IF EXISTS plugin_reportit_results_$report_id");

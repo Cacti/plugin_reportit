@@ -31,13 +31,18 @@ beforeEach(function () {
 	$GLOBALS['__test_mails']      = [];
 	$GLOBALS['__test_commands']   = [];
 
+	// queued without a signed in user unless a test signs one in
+	unset($_SESSION['sess_user_id']);
+
 	reportit_test_cacti_version('1.2.32');
 });
 
 afterEach(function () {
 	$GLOBALS['config']['cacti_version'] = $GLOBALS['__reportit_cacti_version'];
 
-	unset($GLOBALS['__test_sql_save_return'], $_SESSION['sess_user_id']);
+	unset($GLOBALS['__test_sql_save_return']);
+
+	$_SESSION['sess_user_id'] = 1;
 
 	$GLOBALS['__test_db_fetch_row_prepared']  = null;
 	$GLOBALS['__test_db_fetch_cell_prepared'] = null;

@@ -2,6 +2,14 @@
 
 --- 4.0 ---
 
+* security: Check every metric formula of an imported template with the metric form's validator and remove the template again when one is refused, and check the formulas before a report runs, since formulas are calculated with eval(); a Manage Reports user could otherwise run commands on the Cacti server through an uploaded template
+* security: Write only numbers into a metric formula when it is calculated, so maxValue, maxRRDValue and the data query variables, which come from what a device reports over SNMP, can no longer carry code into eval(); compare in f_cmp() without eval()
+* security: Bind the data template id and data source names of an uploaded template instead of placing them in the SQL text, which let a Manage Reports user read the user table through the import summary
+* security: Let a Create Reports user run, delete, duplicate, enable, disable and edit the data items of only their own reports through the bulk actions, and offer Take Ownership only to report managers
+* security: Allow a report export only to the users who may view the report, and only in a listed format
+* security: Escape report, recipient and data source names on the report, report edit and email pages and in the report graph
+* security: Anchor the tab check of the report pages and escape the tab when it is printed, which allowed reflected script
+* security: Sort the report list only by a listed column, which allowed SQL in the sort column
 * security: Escape the metric formula in its edit textarea, and bind the metric abbreviation in the formula dependency lookups instead of placing it in the SQL text
 * security: Validate the data source ids posted with a report template and bind them, and the data source names checked against the measurand formulas, instead of placing them in the SQL text; escape template, report and variable names on the bulk action confirmation pages and validate the posted `drp_action` on the template pages
 * security: Move the plugin's remaining inline event handlers to CSP-safe bindings so the pages no longer trip Cacti's Content-Security-Policy script-src-attr directive: the confirmation-page Cancel buttons use the `cactiReturnTo` class, the filter rows selects are bound via change() in their ready blocks, and the template calc-syntax links use a delegated `reportitAddCalc` handler
@@ -10,6 +18,9 @@
 * issue#122: Stop Cacti merging the Report Viewing realm into Create Reports on install by no longer listing view.php in both; the upgrade separates them and gives Report Viewing to every user and group holding Create Reports
 * issue#121: Split the rrdtool fetch output on any line ending instead of PHP_EOL and read its timestamps as integers, so reports no longer fail where the two differ, such as on Windows
 * issue#119: Show the reason a metric could not be saved on the metric page and keep what was entered, instead of an empty formula and a generic error
+* issue#62: Match the data sources of an imported template to the data template chosen on import, which were matched to an empty request value and lost, and offer a local data template with the same data sources when the exporting system's data template id is not one
+* issue: Let the owner of a private report open and change it, which a string to integer comparison of the owner refused
+* issue: Rename xml_to_array() to reportit_xml_to_array(), which clashed with the function of the same name in Cacti's lib/import.php
 * issue: Fix every report run stopping with a TypeError in get_template_status() and in the rrdtool fetch parsing, which also got the plugin disabled
 * issue: Fix saving a report with Public or Sliding Time Frame unchecked, and let Up To The Day of Calculation be cleared again
 * issue: Add the report email and bcc columns that a fresh 3.0 install left out, which the scheduler and the Email tab need

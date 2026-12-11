@@ -40,8 +40,6 @@ it('passes the reportit text domain to every translation helper call', function 
 		'reportit.php' => 1,
 		// role and realm labels
 		'setup.php' => 5,
-		// list label
-		'view.php' => 1,
 	];
 
 	$found = [];

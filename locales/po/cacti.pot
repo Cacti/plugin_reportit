@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 20:28-0500\n"
+"POT-Creation-Date: 2026-12-10 20:59-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1835,6 +1835,10 @@ msgid "Select the time zone your following shifttime information will be based o
 msgstr ""
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
 msgstr ""
 
@@ -2157,6 +2161,11 @@ msgstr ""
 
 #: templates.php
 msgid "No Compatible Templates Found"
+msgstr ""
+
+#: templates.php
+#, php-format
+msgid "Template %s was not imported. Its metric formulas %s are not valid."
 msgstr ""
 
 #: templates.php
@@ -2511,6 +2520,10 @@ msgstr ""
 
 #: templates.php
 msgid "No Metrics Found"
+msgstr ""
+
+#: view.php
+msgid "Invalid export format"
 msgstr ""
 
 #: view.php

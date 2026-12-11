@@ -340,7 +340,7 @@ function template_wizard(string $action): void {
 							*/
 						}
 					} else {
-						$templates_array = xml_to_array($report_template->data_templates, true);
+						$templates_array = reportit_xml_to_array($report_template->data_templates, true);
 						$templates       = [];
 
 						foreach ((is_array($templates_array) ? $templates_array : []) as $template_item) {
@@ -450,8 +450,13 @@ function template_import(): void {
 	$report_count = 0;
 
 	foreach (($xml_data !== false ? $xml_data : []) as $report_template) {
-		import_template($report_template, get_request_var('tds' . $report_count));
 		$report_count++;
+
+		$invalid = import_template($report_template, (int) get_filter_request_var('tds' . ($report_count - 1)));
+
+		if (cacti_sizeof($invalid)) {
+			raise_message('reportit_import_' . $report_count, __('Template %s was not imported. Its metric formulas %s are not valid.', $report_count, html_escape(implode(', ', array_keys($invalid))), 'reportit'), MESSAGE_LEVEL_ERROR);
+		}
 	}
 
 	// destroy the template data saved in current session

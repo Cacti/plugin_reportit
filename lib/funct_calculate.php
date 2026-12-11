@@ -783,27 +783,48 @@ function f_uq(&$array, &$p_cache) {
  * @param array  $args     The comparison operands ($args[0], $args[1])
  *                         plus optional true-value ($args[2]) and
  *                         false-value ($args[3]).
+ * @param mixed  $value
  *
  * @return mixed The comparison result: 1/0, a supplied true-value/0, or
  *               a supplied true-value/false-value, depending on how many
  *               extra arguments were given.
  */
+/**
+ * A variable as it is written into a formula that is calculated with eval().
+ *
+ * Variables such as maxValue and the data query variables come from what a
+ * device reports, so anything that is not a number becomes NAN.
+ *
+ * @param mixed $value The variable.
+ *
+ * @return string The number, or NAN.
+ */
+function reportit_formula_value($value): string {
+	return is_numeric($value) ? (string) (0 + $value) : 'NAN';
+}
+
 // compare function
 function f_cmp(&$array, &$p_cache, $function, $args) {
-	$operators = ['eq' => '==', 'lt' => '<', 'gt' => '>', 'le' => '<=', 'ge' => '>=', 'uq' => '!='];
-
-	$condition = 'return (' . $args[0] . $operators[$function] . $args[1] . ') ? true : false;';
+	$condition = match ($function) {
+		'eq'    => $args[0] == $args[1],
+		'lt'    => $args[0] < $args[1],
+		'gt'    => $args[0] > $args[1],
+		'le'    => $args[0] <= $args[1],
+		'ge'    => $args[0] >= $args[1],
+		'uq'    => $args[0] != $args[1],
+		default => false,
+	};
 
 	if (cacti_sizeof($args) == 2) {
 		// no return value given - return 1 or 0 if true or false
-		$p_cache['f_' . $function] = eval($condition) ? 1 : 0;
+		$p_cache['f_' . $function] = $condition ? 1 : 0;
 	} elseif (cacti_sizeof($args) == 3) {
 		// pos. return value given - return third argument if true or 0 if false
-		$p_cache['f_' . $function] = eval($condition) ? $args[2] : 0;
+		$p_cache['f_' . $function] = $condition ? $args[2] : 0;
 	} else {
 		/* pos. return value given - return third argument if true
 		   neg. return value given - return fourth argument if false */
-		$p_cache['f_' . $function] = eval($condition) ? $args[2] : $args[3];
+		$p_cache['f_' . $function] = $condition ? $args[2] : $args[3];
 	}
 
 	return $p_cache['f_' . $function];
@@ -970,7 +991,7 @@ function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_c
 
 			// Replace our variables
 			foreach ($variables as $key => $value) {
-				$formula = str_replace($key, $value, $formula);
+				$formula = str_replace($key, reportit_formula_value($value), $formula);
 			}
 
 			$debug[] = $formula;
