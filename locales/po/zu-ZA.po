@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Ayikho imibiko"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Akugunyaziwe"
 
@@ -1851,10 +1855,6 @@ msgstr "Isihlokwana (uyazikhethela)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Khetha indawo yesikhathi lapho ulwazi lwakho lwesikhathi seshifu olulandelayo luzosekelwa khona."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
