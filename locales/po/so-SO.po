@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Wax warbixinno ah ma jiraan"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Looma Ogola"
 
@@ -1851,10 +1855,6 @@ msgstr "Cinwaan-hoosaad (ikhtiyaari)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Dooro aagga saacadda ee macluumaadkaaga waqtiga shaqada (shifttime) ee soo socda uu ku salaysnaan doono."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
