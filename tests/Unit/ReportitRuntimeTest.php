@@ -153,7 +153,7 @@ describe('storing the report results', function () {
 		$GLOBALS['__test_db_fetch_row_prepared'] = null;
 		$GLOBALS['config']['cacti_version']      = $saved;
 
-		expect($result)->toBeNull()
+		expect($result)->toBe('')
 			->and($GLOBALS['__test_sql_saves'][0]['table'])->toBe('reports_log')
 			->and($GLOBALS['__test_sql_saves'][0]['row'])->toMatchArray(['name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3]);
 	});

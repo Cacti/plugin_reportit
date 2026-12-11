@@ -674,11 +674,11 @@ function check_rra_header(array &$rra_data): void {
  * @param int|false $start_time The Unix timestamp the run started at,
  *                              for logging.
  *
- * @return mixed The result of reports_log_and_notify(), or the string
- *               'Export Failed' if the report's data couldn't be
- *               retrieved.
+ * @return string An empty string once the report is stored, or
+ *                'Export Failed' if the report's data couldn't be
+ *                retrieved.
  */
-function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0, $start_time = false) {
+function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0, $start_time = false): string {
 	$report = db_fetch_row_prepared('SELECT *
 		FROM plugin_reportit_reports
 		WHERE id = ?',
@@ -754,11 +754,11 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 
 	$body_text = $body;
 
-	$result = reportit_reports_log_and_notify($queue_id, (int) $start_time, 'html', 'reportit', $report_id, $subject, $data, $body, $body_html, $body_text, $attachments, $headers);
+	reportit_reports_log_and_notify($queue_id, (int) $start_time, 'html', 'reportit', $report_id, $subject, $data, $body, $body_html, $body_text, $attachments, $headers);
 
 	if ($filename != '') {
 		unlink($filename);
 	}
 
-	return $result;
+	return '';
 }
