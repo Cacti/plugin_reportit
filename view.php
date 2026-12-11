@@ -1278,6 +1278,10 @@ function show_graph_overview(): void {
 	input_validate_input_number(get_request_var('cache'));
 	// ====================================================
 
+	// ==================== checkpoint ====================
+	my_report((int) get_request_var('id'), true);
+	// ====================================================
+
 	// load report archive and fill up report cache if requested
 	$cache_id = '';
 

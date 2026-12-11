@@ -303,4 +303,102 @@ describe('report ownership', function () {
 
 		expect(true)->toBeTrue();
 	});
+
+	it('looks up a realm with bound ids', function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) {
+			$GLOBALS['__test_db_calls'][] = ['sql' => $sql, 'params' => $params];
+
+			return '1';
+		};
+
+		expect(user_auth_realm(7, 1))->toBeTrue()
+			->and($GLOBALS['__test_db_calls'][0]['params'])->toBe([7, 7, 1])
+			->and($GLOBALS['__test_db_calls'][0]['sql'])->not->toContain('= 7');
+	});
+});
+
+/**
+ * Answers the realm lookups as for a user with or without the ReportIt admin
+ * realm, and any other single value query with $cell.
+ */
+function reportit_test_admin_realm(bool $admin, mixed $cell = ''): void {
+	$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) use ($admin, $cell) {
+		if (strpos($sql, 'user_auth_realm') !== false) {
+			return ($admin && $params[0] === REPORTIT_USER_ADMIN) ? '1' : '';
+		}
+
+		return $cell;
+	};
+}
+
+describe('the reports a user may act on', function () {
+	it('keeps only the user\'s own reports for a user without the admin realm, binding every id', function () {
+		$_SESSION['sess_user_id'] = 1;
+
+		reportit_test_admin_realm(false);
+		reportit_test_set_db_fetch_assoc_return([['id' => '3']]);
+
+		expect(reportit_my_report_ids(['3', '4', '3', '0', 'x']))->toBe([3]);
+
+		$call = $GLOBALS['__test_db_calls'][0];
+
+		expect($call['sql'])->toContain('WHERE user_id = ?')
+			->toContain('id IN (?,?)')
+			->and($call['params'])->toBe([1, 3, 4]);
+
+		reportit_test_set_db_fetch_assoc_return([]);
+	});
+
+	it('keeps none when the user owns none of them', function () {
+		reportit_test_admin_realm(false);
+		reportit_test_set_db_fetch_assoc_return(false);
+
+		expect(reportit_my_report_ids(['4']))->toBe([]);
+
+		reportit_test_set_db_fetch_assoc_return([]);
+	});
+
+	it('keeps every report for a user with the admin realm', function () {
+		reportit_test_admin_realm(true);
+
+		expect(reportit_my_report_ids(['3', '4']))->toBe([3, 4])
+			->and($GLOBALS['__test_db_calls'])->toBe([]);
+	});
+
+	it('asks nothing when no report was selected', function () {
+		reportit_test_admin_realm(false);
+
+		expect(reportit_my_report_ids(['0', '']))->toBe([])
+			->and($GLOBALS['__test_db_calls'])->toBe([]);
+	});
+});
+
+describe('the owner a report is saved with', function () {
+	beforeEach(function () {
+		$_SESSION['sess_user_id'] = 1;
+	});
+
+	it('gives a new report to its creator, whatever owner was posted', function (bool $admin) {
+		reportit_test_admin_realm($admin);
+
+		expect(reportit_report_owner_to_save(0, '7'))->toBe(1);
+	})->with(['without the admin realm' => false, 'with the admin realm' => true]);
+
+	it('keeps a report with its owner for a user without the admin realm', function () {
+		reportit_test_admin_realm(false);
+
+		expect(reportit_report_owner_to_save(3, '7'))->toBe(1);
+	});
+
+	it('gives a report the posted owner for a user with the admin realm', function () {
+		reportit_test_admin_realm(true);
+
+		expect(reportit_report_owner_to_save(3, '7'))->toBe(7);
+	});
+
+	it('keeps the current owner when a user with the admin realm posts none', function (mixed $owner) {
+		reportit_test_admin_realm(true, '5');
+
+		expect(reportit_report_owner_to_save(3, $owner))->toBe(5);
+	})->with(['none' => null, 'empty' => '', 'zero' => '0', 'not a number' => 'x']);
 });

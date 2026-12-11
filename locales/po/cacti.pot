@@ -1749,6 +1749,10 @@ msgid "No reports"
 msgstr ""
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr ""
 
@@ -1832,10 +1836,6 @@ msgstr ""
 
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
-msgstr ""
-
-#: reportit.php
-msgid "Permission denied"
 msgstr ""
 
 #: reportit.php
