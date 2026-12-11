@@ -1768,6 +1768,10 @@ msgid "No reports"
 msgstr "보고서 없음"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "인증되지 않았습니다"
 
@@ -1852,10 +1856,6 @@ msgstr "부제목(선택 사항)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "다음 교대 근무 시간 정보의 기반이 되는 시간대를 선택합니다."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
