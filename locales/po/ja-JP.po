@@ -1768,6 +1768,10 @@ msgid "No reports"
 msgstr "レポートがありません"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "権限がありません"
 
@@ -1852,10 +1856,6 @@ msgstr "小見出し (オプション)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "次のシフトタイム情報の基になるタイム ゾーンを選択します。"
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
