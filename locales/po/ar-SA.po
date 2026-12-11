@@ -1768,6 +1768,10 @@ msgid "No reports"
 msgstr "التقارير"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "غير مصرح به"
 
@@ -1852,10 +1856,6 @@ msgstr "العنوان الفرعي (اختياري)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "حدد المنطقة الزمنية التي ستستند إليها معلومات وقت التحول التالية."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
