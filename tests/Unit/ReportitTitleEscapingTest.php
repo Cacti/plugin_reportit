@@ -217,9 +217,10 @@ describe('stored values in table cells', function () {
 
 describe('template fields in the import summary', function () {
 	it('escapes the name, version, author, data template and description of an uploaded template', function () {
-		$row = reportit_test_page_statement('templates.php', '/print "<tr class=\'textArea\'>\s*<td>[^\n]*\$info->name.*?<td>";/s');
+		// either quote style, as the PHP formatter rewrites them
+		$row = reportit_test_page_statement('templates.php', '/print "<tr class=\'textArea\'>\s*<td>[^\n]*\$info->name.*?<td>[\'"];/s');
 		$dt  = reportit_test_page_statement('templates.php', '/^\t+print [^"\n]*\$data_template->name[^"\n]*;$/m');
-		$end = reportit_test_page_statement('templates.php', '/print "<\/td>\s*<td>[^\n]*\$info->description[^\n]*\s*<\/tr>";/');
+		$end = reportit_test_page_statement('templates.php', '/print [\'"]<\/td>\s*<td>[^\n]*\$info->description[^\n]*\s*<\/tr>[\'"];/');
 
 		$name = htmlspecialchars(REPORTIT_TEST_STORED_NAME, ENT_XML1);
 		$xml  = simplexml_load_string('<report_template><compatible>1</compatible><settings>' .
