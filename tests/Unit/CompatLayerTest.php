@@ -262,6 +262,14 @@ describe('the next run of a schedule', function () {
 			->and(reportit_test_next_run(['sched_type' => 2], '2026-01-01 00:00'))->toBe('Mon 2026-03-02 08:00');
 	});
 
+	it('keeps the time of day of a daily schedule across a daylight saving change', function () {
+		date_default_timezone_set('America/New_York');
+
+		expect(reportit_test_next_run(['sched_type' => 2, 'start_at' => '2026-03-06 08:00:00'], '2026-03-09 07:00'))->toBe('Mon 2026-03-09 08:00')
+			->and(reportit_test_next_run(['sched_type' => 2, 'start_at' => '2026-10-30 08:00:00', 'recur_every' => 2], '2026-11-02 08:30'))->toBe('Tue 2026-11-03 08:00')
+			->and(reportit_test_next_run(['sched_type' => 6, 'start_at' => '2026-03-08 00:00:00'], '2026-03-08 01:30'))->toBe('Sun 2026-03-08 03:00');
+	});
+
 	it('runs weekly schedules on the selected days of every recurring week', function () {
 		expect(reportit_test_next_run(['sched_type' => 3, 'day_of_week' => '2,4,9'], '2026-03-03 09:00'))->toBe('Wed 2026-03-04 08:00')
 			->and(reportit_test_next_run(['sched_type' => 3, 'day_of_week' => '2,4', 'recur_every' => 2], '2026-03-04 09:00'))->toBe('Mon 2026-03-16 08:00')

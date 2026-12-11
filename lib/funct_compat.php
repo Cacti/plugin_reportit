@@ -679,10 +679,20 @@ function reportit_compat_scheduler_next_run(array $schedule, int $after): int|fa
 
 	switch ((int) $schedule['sched_type']) {
 		case 6: // hourly
-		case 2: // daily
-			$step = $recur * ($schedule['sched_type'] == 6 ? 3600 : 86400);
+			$step = $recur * 3600;
 
 			return $start + ((int) floor(($after - $start) / $step) + 1) * $step;
+		case 2: // daily
+			// by calendar day, so a daylight saving change keeps the time of day
+			$s   = getdate($start);
+			$day = max(0, intdiv(intdiv($after - $start, 86400), $recur) - 1) * $recur;
+
+			do {
+				$run  = mktime($s['hours'], $s['minutes'], $s['seconds'], $s['mon'], $s['mday'] + $day, $s['year']);
+				$day += $recur;
+			} while ($run <= $after);
+
+			return $run;
 		case 3: // weekly
 			return reportit_compat_scheduler_next_weekly_run($schedule, $start, $recur, $after);
 		case 4: // monthly
