@@ -177,7 +177,19 @@ function reportit_scheduler_is_time_to_start(array $schedule): bool {
  * @return mixed The queue id, or false when the report was not queued.
  */
 function reportit_reports_queue(string $name, int $request_type, string $source, int $source_id, string $command, array $notification): mixed {
-	return reportit_compat_call('reports_queue', 'reports.php', 'reportit_compat_reports_queue', [$name, $request_type, $source, $source_id, $command, $notification]);
+	$id = reportit_compat_call('reports_queue', 'reports.php', 'reportit_compat_reports_queue', [$name, $request_type, $source, $source_id, $command, $notification]);
+
+	// the queue's default allows 60 seconds, ReportIt allows its Maximum Execution Time
+	if ($id > 0) {
+		$timeout = (int) read_config_option('reportit_met');
+
+		db_execute_prepared('UPDATE reports_queued
+			SET run_timeout = ?
+			WHERE id = ?',
+			[$timeout > 0 ? $timeout : 300, $id]);
+	}
+
+	return $id;
 }
 
 /**

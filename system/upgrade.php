@@ -594,6 +594,10 @@ function reportit_system_upgrade(string $old_version): void {
 
 			$next = reportit_compat_scheduler_next_run($report, time());
 
+			if ($next === false) {
+				cacti_log(sprintf("WARNING: The schedule of ReportIt Report '%s' RIReport[%d] never runs, so the report was left unscheduled", $report['name'] ?? '', $report['id']), false, 'REPORTIT');
+			}
+
 			db_execute_prepared('UPDATE plugin_reportit_reports
 				SET start_at = ?, next_start = ?
 				WHERE id = ?',

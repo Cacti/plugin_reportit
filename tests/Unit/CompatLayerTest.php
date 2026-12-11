@@ -403,6 +403,24 @@ describe('the report queue', function () {
 			->and(reportit_test_db_writes())->toHaveCount(1);
 	});
 
+	it('lets a queued report run for the Maximum Execution Time instead of the queue default', function () {
+		$GLOBALS['__test_sql_save_return'] = 5;
+
+		reportit_reports_queue('Traffic', 1, 'reportit', 3, 'php run', []);
+
+		$GLOBALS['__test_read_config_option'] = fn ($name) => $name === 'reportit_met' ? '900' : '';
+
+		reportit_reports_queue('Traffic', 1, 'reportit', 3, 'php run', []);
+
+		$GLOBALS['__test_sql_save_return'] = 0;
+
+		reportit_reports_queue('Traffic', 1, 'reportit', 3, 'php run', []);
+
+		$timeouts = array_values(array_filter(reportit_test_db_writes(), fn ($call) => strpos($call['sql'], 'run_timeout') !== false));
+
+		expect(array_column($timeouts, 'params'))->toBe([[300, 5], [900, 5]]);
+	});
+
 	it('runs a queued report with its report id and queue id, then dequeues it', function () {
 		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => ['id' => 8, 'name' => 'Traffic', 'source' => 'reportit', 'source_id' => 3, 'run_command' => '/usr/bin/php poller_reportit.php', 'run_timeout' => 0];
 
