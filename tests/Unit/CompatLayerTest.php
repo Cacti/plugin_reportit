@@ -197,135 +197,133 @@ describe('saving a schedule', function () {
 			->and($GLOBALS['__test_messages'][0]['text'])->toContain('Weeks of Months');
 	});
 
-	it('starts the schedule over when its start or type changes', function () {
-		$post = ['sched_type' => '1', 'start_at' => '2026-01-02 08:00', 'orig_start_at' => '2026-01-01 08:00', 'orig_sched_type' => '1'];
-
-		expect(reportit_compat_scheduler_augment_save([], $post)['next_start'])->toBe('0000-00-00');
-
-		$post['orig_start_at']   = $post['start_at'];
-		$post['orig_sched_type'] = '2';
-
-		expect(reportit_compat_scheduler_augment_save([], $post)['next_start'])->toBe('0000-00-00');
-
-		$post['orig_sched_type'] = '1';
-
-		expect(reportit_compat_scheduler_augment_save([], $post))->not->toHaveKey('next_start');
-	});
-
-	it('keeps a future start as the next start', function () {
-		$start = date('Y-m-d H:i:s', time() + 7200);
-
-		expect(reportit_compat_scheduler_augment_save([], ['sched_type' => '2', 'start_at' => $start])['next_start'])->toBe($start);
-	});
-
-	it('moves a past start to its time of day, tomorrow once it has passed today', function () {
-		$past = date('Y-m-d H:i:s', strtotime('-3 days') - 3600);
-		$next = strtotime(reportit_compat_scheduler_augment_save([], ['sched_type' => '2', 'start_at' => $past])['next_start']);
-
-		expect(date('H:i:s', $next))->toBe(date('H:i:s', strtotime($past)))
-			->and($next)->toBeGreaterThan(time())
-			->and($next - time())->toBeLessThanOrEqual(86400);
-
-		$later = date('Y-m-d', strtotime('-3 days')) . ' 23:59:59';
-
-		expect(reportit_compat_scheduler_augment_save([], ['sched_type' => '2', 'start_at' => $later])['next_start'])->toBe(date('Y-m-d') . ' 23:59:59');
-	});
-
-	it('treats an unreadable start as now', function () {
-		$GLOBALS['__test_read_config_option'] = fn ($name) => $name === 'poller_interval' ? '300' : '';
-
-		$next = strtotime(reportit_compat_scheduler_augment_save([], ['sched_type' => '2', 'start_at' => 'whenever'])['next_start']);
-
-		expect(abs($next - time()))->toBeLessThanOrEqual(5);
-	});
-
 	it('keeps only digits and commas in the multi-select fields', function () {
 		$save = reportit_compat_scheduler_augment_save([], ['sched_type' => '1', 'start_at' => '', 'day_of_week' => ['1', '7'], 'monthly_week' => 'not-a-list']);
 
 		expect($save['day_of_week'])->toBe('1,7')
-			->and($save['monthly_week'])->toBe('');
+			->and($save['monthly_week'])->toBe('')
+			->and($save)->not->toHaveKey('next_start');
+	});
+
+	it('keeps the pending run of a report whose schedule did not change, such as a rename', function () {
+		$stored = ['sched_type' => '6', 'start_at' => '2026-01-01 10:00', 'recur_every' => '2', 'day_of_week' => '', 'month' => '', 'day_of_month' => '', 'monthly_week' => '', 'monthly_day' => '', 'next_start' => '2026-01-01 12:00:00'];
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => $params === [5] ? $stored : [];
+
+		$save = reportit_compat_scheduler_augment_save(['id' => 5, 'name' => 'Renamed'], ['sched_type' => '6', 'start_at' => '2026-01-01 10:00', 'recur_every' => '2']);
+
+		expect($save)->not->toHaveKey('next_start');
+
+		// a changed recurrence, a stored schedule without a run and a new report are recalculated
+		$changed = reportit_compat_scheduler_augment_save(['id' => 5], ['sched_type' => '6', 'start_at' => '2026-01-01 10:00', 'recur_every' => '3']);
+		$next    = strtotime($changed['next_start']);
+
+		expect($next)->toBeGreaterThan(time() - 1)
+			->and(($next - strtotime('2026-01-01 10:00')) % (3 * 3600))->toBe(0);
+
+		$stored['next_start'] = '0000-00-00 00:00:00';
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => $params === [5] ? $stored : [];
+
+		expect(reportit_compat_scheduler_augment_save(['id' => 5], ['sched_type' => '6', 'start_at' => '2026-01-01 10:00', 'recur_every' => '2']))->toHaveKey('next_start')
+			->and(reportit_compat_scheduler_augment_save(['id' => 6], ['sched_type' => '6', 'start_at' => '2026-01-01 10:00', 'recur_every' => '2']))->toHaveKey('next_start');
+	});
+
+	it('starts a new schedule at its start when that is ahead, and has no run without a readable start', function () {
+		$start = date('Y-m-d H:i:s', time() + 7200);
+
+		expect(reportit_compat_scheduler_augment_save([], ['sched_type' => '2', 'start_at' => $start])['next_start'])->toBe($start)
+			->and(reportit_compat_scheduler_augment_save([], ['sched_type' => '2', 'start_at' => 'whenever'])['next_start'])->toBe('0000-00-00 00:00:00');
+	});
+});
+
+describe('the next run of a schedule', function () {
+	beforeEach(function () {
+		$this->timezone = date_default_timezone_get();
+
+		date_default_timezone_set('UTC');
+	});
+
+	afterEach(function () {
+		date_default_timezone_set($this->timezone);
+	});
+
+	function reportit_test_next_run(array $schedule, string $after): string {
+		$next = reportit_compat_scheduler_next_run($schedule + ['start_at' => '2026-03-02 08:00:00', 'recur_every' => 1], strtotime($after));
+
+		return $next === false ? 'none' : date('D Y-m-d H:i', $next);
+	}
+
+	it('steps hourly and daily schedules from their start, and never runs before it', function () {
+		expect(reportit_test_next_run(['sched_type' => 6, 'recur_every' => 3], '2026-03-02 12:30'))->toBe('Mon 2026-03-02 14:00')
+			->and(reportit_test_next_run(['sched_type' => 2, 'recur_every' => 0], '2026-03-05 08:00'))->toBe('Fri 2026-03-06 08:00')
+			->and(reportit_test_next_run(['sched_type' => 2], '2026-01-01 00:00'))->toBe('Mon 2026-03-02 08:00');
+	});
+
+	it('runs weekly schedules on the selected days of every recurring week', function () {
+		expect(reportit_test_next_run(['sched_type' => 3, 'day_of_week' => '2,4,9'], '2026-03-03 09:00'))->toBe('Wed 2026-03-04 08:00')
+			->and(reportit_test_next_run(['sched_type' => 3, 'day_of_week' => '2,4', 'recur_every' => 2], '2026-03-04 09:00'))->toBe('Mon 2026-03-16 08:00')
+			->and(reportit_test_next_run(['sched_type' => 3, 'day_of_week' => '0,8'], '2026-03-04 09:00'))->toBe('none');
+	});
+
+	it('skips a day of the month that a month does not have instead of rolling it over', function () {
+		expect(reportit_test_next_run(['sched_type' => 4, 'month' => '1,2,3,13', 'day_of_month' => '31'], '2026-03-02 08:00'))->toBe('Tue 2026-03-31 08:00')
+			->and(reportit_test_next_run(['sched_type' => 4, 'month' => '2', 'day_of_month' => '31'], '2026-03-02 08:00'))->toBe('none')
+			->and(reportit_test_next_run(['sched_type' => 4, 'month' => '2', 'day_of_month' => '32'], '2026-03-02 08:00'))->toBe('Sun 2027-02-28 08:00');
+	});
+
+	it('runs a monthly on day schedule on the named weekday of the named week', function () {
+		expect(reportit_test_next_run(['sched_type' => 5, 'month' => '3,4', 'monthly_week' => '1,9', 'monthly_day' => '2,8'], '2026-03-02 09:00'))->toBe('Mon 2026-04-06 08:00')
+			->and(reportit_test_next_run(['sched_type' => 5, 'month' => '3', 'monthly_week' => '32', 'monthly_day' => '1'], '2026-03-02 09:00'))->toBe('Sun 2026-03-29 08:00');
+	});
+
+	it('starts a monthly schedule in the year of its start, not before', function () {
+		expect(reportit_test_next_run(['sched_type' => 4, 'month' => '1', 'day_of_month' => '1', 'start_at' => '2028-06-01 06:00:00'], '2026-03-02 09:00'))->toBe('Mon 2029-01-01 06:00')
+			->and(reportit_test_next_run(['sched_type' => 4, 'month' => '7', 'day_of_month' => '1', 'start_at' => '2028-06-01 06:00:00'], '2026-03-02 09:00'))->toBe('Sat 2028-07-01 06:00');
+	});
+
+	it('has no run for a manual schedule or an unreadable start', function () {
+		expect(reportit_test_next_run(['sched_type' => 1], '2026-03-02 09:00'))->toBe('none')
+			->and(reportit_test_next_run(['sched_type' => 2, 'start_at' => 'never'], '2026-03-02 09:00'))->toBe('none');
 	});
 });
 
 describe('checking whether a schedule is due', function () {
-	it('never starts a manual report', function () {
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 1, 'start_at' => '2020-01-01 00:00'], 't'))->toBeFalse();
-	});
+	it('does not start a manual report, one without a readable start, or one starting later', function () {
+		$later = date('Y-m-d H:i:s', time() + 86400 * 400);
 
-	it('starts a daily report that is due and moves it a whole number of days on', function () {
-		$start = strtotime('-10 days -1 hour');
-
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 7, 'sched_type' => 2, 'recur_every' => 0, 'start_at' => date('Y-m-d H:i:s', $start), 'next_start' => null], 'plugin_reportit_reports'))->toBeTrue();
-
-		$write = reportit_test_db_writes()[0];
-		$next  = strtotime($write['params'][0]);
-
-		expect($write['sql'])->toContain('UPDATE plugin_reportit_reports')
-			->and($write['params'][1])->toBe(7)
-			->and($next)->toBeGreaterThan(time())
-			->and(abs(($next - $start + 43200) % 86400 - 43200))->toBeLessThan(3660);
-	});
-
-	it('starts an hourly report from its next start', function () {
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 6, 'recur_every' => 2, 'start_at' => '2020-01-01 00:00', 'next_start' => date('Y-m-d H:i:s', time() - 60)], 't'))->toBeTrue();
-
-		expect(strtotime(reportit_test_db_writes()[0]['params'][0]))->toBeGreaterThan(time() + 7000);
-	});
-
-	it('does not start a daily report before it is due, or without a start', function () {
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 2, 'recur_every' => 1, 'start_at' => '2020-01-01 00:00', 'next_start' => date('Y-m-d H:i:s', time() + 600)], 't'))->toBeFalse()
-			->and(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 2, 'recur_every' => 1, 'start_at' => 'never', 'next_start' => '0000-00-00 00:00:00'], 't'))->toBeFalse()
+		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 1, 'start_at' => '2020-01-01 00:00'], 't'))->toBeFalse()
+			->and(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 2, 'start_at' => 'never'], 't'))->toBeFalse()
+			->and(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 4, 'month' => '1,2,3,4,5,6,7,8,9,10,11,12', 'day_of_month' => '1', 'start_at' => $later, 'next_start' => '2020-01-01 00:00:00'], 't'))->toBeFalse()
 			->and(reportit_test_db_writes())->toBeEmpty();
 	});
 
-	it('starts a weekly report on its next selected day', function () {
-		$schedule = ['id' => 2, 'sched_type' => 3, 'recur_every' => 1, 'day_of_week' => '1,2,3,4,5,6,7,9', 'start_at' => date('Y-m-d H:i:s', strtotime('-60 days')), 'next_start' => ''];
+	it('starts a report whose run has come and stores the following run', function () {
+		$start = strtotime('-10 days -1 hour');
 
-		expect(reportit_compat_scheduler_is_time_to_start($schedule, 't'))->toBeTrue();
+		expect(reportit_compat_scheduler_is_time_to_start(['id' => 7, 'sched_type' => 2, 'recur_every' => 1, 'start_at' => date('Y-m-d H:i:s', $start), 'next_start' => date('Y-m-d H:i:s', time() - 60)], 'plugin_reportit_reports'))->toBeTrue();
 
-		$next = strtotime(reportit_test_db_writes()[0]['params'][0]);
+		$write = reportit_test_db_writes()[0];
 
-		expect($next)->toBeGreaterThan(time())
-			->and($next - time())->toBeLessThanOrEqual(86400);
+		expect($write['sql'])->toContain('UPDATE plugin_reportit_reports')
+			->and($write['params'][1])->toBe(7)
+			->and(strtotime($write['params'][0]))->toBeGreaterThan(time() - 60);
 	});
 
-	it('skips the weeks in between for a weekly report every two weeks', function () {
-		$start    = strtotime('-1 day');
-		$weekday  = (int) date('w', $start) + 1;
-		$schedule = ['id' => 2, 'sched_type' => 3, 'recur_every' => 2, 'day_of_week' => (string) $weekday, 'start_at' => date('Y-m-d H:i:s', $start), 'next_start' => ''];
+	it('starts a report at the exact second of its run', function () {
+		$now = date('Y-m-d H:i:s');
 
-		expect(reportit_compat_scheduler_is_time_to_start($schedule, 't'))->toBeTrue()
-			->and(strtotime(reportit_test_db_writes()[0]['params'][0]) - $start)->toBeGreaterThanOrEqual(14 * 86400 - 3600);
+		expect(reportit_compat_scheduler_is_time_to_start(['id' => 3, 'sched_type' => 4, 'month' => '1,2,3,4,5,6,7,8,9,10,11,12', 'day_of_month' => '1,32', 'start_at' => '2020-01-01 06:00:00', 'next_start' => $now], 't'))->toBeTrue()
+			->and(strtotime(reportit_test_db_writes()[0]['params'][0]))->toBeGreaterThan(strtotime($now));
 	});
 
-	it('does not start a weekly report without a valid day, or before it is due', function () {
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 2, 'sched_type' => 3, 'recur_every' => 1, 'day_of_week' => '0,8', 'start_at' => '2020-01-01 00:00', 'next_start' => ''], 't'))->toBeFalse()
-			->and(reportit_compat_scheduler_is_time_to_start(['id' => 2, 'sched_type' => 3, 'recur_every' => 1, 'day_of_week' => '1', 'start_at' => date('Y-m-d H:i:s', time() + 600), 'next_start' => ''], 't'))->toBeFalse();
+	it('runs a report never checked before from its start', function () {
+		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 6, 'recur_every' => 1, 'start_at' => '2020-01-01 00:00', 'next_start' => null], 't'))->toBeTrue();
 	});
 
-	it('starts a monthly report that is due and stores its next run', function () {
-		$schedule = ['id' => 3, 'sched_type' => 4, 'month' => '1,2,3,4,5,6,7,8,9,10,11,12', 'day_of_month' => '1,32', 'start_at' => '2020-01-01 06:00:00', 'next_start' => date('Y-m-d H:i:s', time() - 60)];
-
-		expect(reportit_compat_scheduler_is_time_to_start($schedule, 't'))->toBeTrue();
-
-		$next = strtotime(reportit_test_db_writes()[0]['params'][0]);
-
-		expect(date('H:i', $next))->toBe('06:00')
-			->and(in_array(date('j', $next), ['1', date('t', $next)], true))->toBeTrue();
-	});
-
-	it('runs a monthly on day report on the weekday of the week it names', function () {
-		$schedule = ['id' => 3, 'sched_type' => 5, 'month' => '1,2,3,4,5,6,7,8,9,10,11,12,13', 'monthly_week' => '1,2,3,4,32,9', 'monthly_day' => '2,8', 'start_at' => date('Y-m-d H:i:s', time() + 600), 'next_start' => '0000-00-00 00:00:00'];
-
-		expect(reportit_compat_scheduler_is_time_to_start($schedule, 't'))->toBeFalse();
-
-		$next = strtotime(reportit_test_db_writes()[0]['params'][0]);
-
-		expect(in_array(date('l', $next), ['Monday', 'Sunday'], true))->toBeTrue();
-	});
-
-	it('leaves a monthly report alone when no date can be worked out', function () {
-		expect(reportit_compat_scheduler_is_time_to_start(['id' => 3, 'sched_type' => 4, 'month' => '1', 'day_of_month' => '99', 'start_at' => '2020-01-01 00:00', 'next_start' => ''], 't'))->toBeFalse()
+	it('does not start a report before its run, or one that has no following run', function () {
+		expect(reportit_compat_scheduler_is_time_to_start(['id' => 1, 'sched_type' => 2, 'recur_every' => 1, 'start_at' => '2020-01-01 00:00', 'next_start' => date('Y-m-d H:i:s', time() + 600)], 't'))->toBeFalse()
+			->and(reportit_compat_scheduler_is_time_to_start(['id' => 2, 'sched_type' => 3, 'recur_every' => 1, 'day_of_week' => '0,8', 'start_at' => '2020-01-01 00:00', 'next_start' => ''], 't'))->toBeFalse()
 			->and(reportit_test_db_writes())->toBeEmpty();
 	});
 

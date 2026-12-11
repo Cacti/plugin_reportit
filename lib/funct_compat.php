@@ -517,12 +517,6 @@ function reportit_compat_scheduler_augment_save(array $save, array $post): array
 	$save['sched_type'] = form_input_validate($post['sched_type'] ?? '', 'sched_type', '^[0-9]+$', false, 3);
 	$save['start_at']   = form_input_validate($post['start_at'] ?? '', 'start_at', '', false, 3);
 
-	// a changed start or schedule type starts the schedule over
-	if ((isset($post['orig_start_at']) && $post['orig_start_at'] != $save['start_at']) ||
-		(isset($post['orig_sched_type']) && $post['orig_sched_type'] != $save['sched_type'])) {
-		$save['next_start'] = '0000-00-00';
-	}
-
 	$save['recur_every'] = form_input_validate($post['recur_every'] ?? '', 'recur_every', '', true, 3);
 	$save['run_limit']   = form_input_validate($post['run_limit'] ?? '', 'run_limit', '', true, 3);
 
@@ -548,32 +542,11 @@ function reportit_compat_scheduler_augment_save(array $save, array $post): array
 		raise_message('sched_err', __('ERROR: You must specify the Months, Weeks of Months, and Days of Week.  Disabling Report %s!', $name, 'reportit'), MESSAGE_LEVEL_ERROR);
 	}
 
-	/*
-	 * next_start is when the report is next checked, not when it runs, so it
-	 * may be loose: reportit_compat_scheduler_is_time_to_start() settles it on
-	 * the first check.
-	 */
-	if ($save['sched_type'] != 1) {
-		$now        = time();
-		$start_at   = strtotime((string) $save['start_at']);
-		$poller_int = (int) read_config_option('poller_interval');
+	// a schedule that did not change keeps its pending run
+	if ($save['sched_type'] != 1 && !reportit_compat_scheduler_unchanged($save)) {
+		$next = reportit_compat_scheduler_next_run($save, time() - 1);
 
-		if ($start_at === false) {
-			$start_at = $now;
-		}
-
-		if ($start_at + $poller_int < $now) {
-			// keep the time of day, from the next day it is still ahead
-			$timestamp = strtotime('today') + (int) date('H', $start_at) * 3600 + (int) date('i', $start_at) * 60 + (int) date('s', $start_at);
-
-			if ($timestamp < $now + $poller_int) {
-				$timestamp += 86400;
-			}
-
-			$save['next_start'] = date('Y-m-d H:i:s', $timestamp);
-		} else {
-			$save['next_start'] = date('Y-m-d H:i:s', $start_at);
-		}
+		$save['next_start'] = $next === false ? '0000-00-00 00:00:00' : date('Y-m-d H:i:s', $next);
 	}
 
 	return $save;
@@ -588,94 +561,144 @@ function reportit_compat_scheduler_augment_save(array $save, array $post): array
  * @return bool True when the schedule is due.
  */
 function reportit_compat_scheduler_is_time_to_start(array $schedule, string $table): bool {
-	$now = time();
+	$now   = time();
+	$start = strtotime((string) ($schedule['start_at'] ?? ''));
 
-	$schedule['start_at'] ??= date('Y-m-d H:i:s');
-
-	if (empty($schedule['next_start'])) {
-		$schedule['next_start'] = '0000-00-00 00:00:00';
+	// a manual schedule, or one whose start is unreadable or still ahead, is not due
+	if ($schedule['sched_type'] == 1 || $start === false || $start > $now) {
+		return false;
 	}
 
-	$start  = strtotime((string) $schedule['start_at']);
-	$next   = strtotime((string) $schedule['next_start']);
-	$unset  = $schedule['next_start'] == '0000-00-00 00:00:00' || $next === false;
-	$target = $unset ? $start : $next;
+	$next = strtotime((string) ($schedule['next_start'] ?? ''));
+
+	// a schedule never checked before runs from its start
+	if (empty($schedule['next_start']) || $schedule['next_start'] == '0000-00-00 00:00:00' || $next === false) {
+		$next = $start;
+	}
+
+	// due once the poller reaches the run, the exact second included
+	if ($now < $next) {
+		return false;
+	}
+
+	$following = reportit_compat_scheduler_next_run($schedule, $now);
+
+	// an unschedulable configuration has no next run and is left alone
+	if ($following === false) {
+		return false;
+	}
+
+	reportit_compat_scheduler_set_next_start($table, (int) $schedule['id'], $following);
+
+	return true;
+}
+
+/**
+ * Whether a report's saved schedule is the one it already has, so its
+ * pending run stands.
+ *
+ * @param array $save The report to save, with its scheduler fields.
+ *
+ * @return bool True when the stored schedule has the same fields and a run.
+ */
+function reportit_compat_scheduler_unchanged(array $save): bool {
+	if (empty($save['id'])) {
+		return false;
+	}
+
+	$stored = db_fetch_row_prepared('SELECT sched_type, start_at, recur_every, day_of_week, month, day_of_month, monthly_week, monthly_day, next_start
+		FROM plugin_reportit_reports
+		WHERE id = ?',
+		[$save['id']]);
+
+	if (!is_array($stored) || !cacti_sizeof($stored) || empty($stored['next_start']) || $stored['next_start'] == '0000-00-00 00:00:00') {
+		return false;
+	}
+
+	foreach (['sched_type', 'start_at', 'recur_every', 'day_of_week', 'month', 'day_of_month', 'monthly_week', 'monthly_day'] as $field) {
+		if ((string) ($stored[$field] ?? '') !== (string) ($save[$field] ?? '')) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * The first run of a schedule after a point in time, and never before the
+ * schedule starts.
+ *
+ * @param array $schedule The schedule.
+ * @param int   $after    The time the run has to be later than.
+ *
+ * @return int|false The run, or false when there is none.
+ */
+function reportit_compat_scheduler_next_run(array $schedule, int $after): int|false {
+	$start = strtotime((string) ($schedule['start_at'] ?? ''));
+
+	if ($start === false) {
+		return false;
+	}
+
+	// nothing runs before the start
+	$after = max($after, $start - 1);
+	$recur = max(1, (int) ($schedule['recur_every'] ?? 1));
 
 	switch ((int) $schedule['sched_type']) {
 		case 6: // hourly
 		case 2: // daily
-			if ($target === false || $now <= $target) {
-				return false;
-			}
+			$step = $recur * ($schedule['sched_type'] == 6 ? 3600 : 86400);
 
-			// a zero or negative recurrence would never advance the target
-			$recur = max(1, (int) $schedule['recur_every']) * ($schedule['sched_type'] == 6 ? 3600 : 86400);
-
-			// advance a stale schedule in whole intervals rather than one at a time
-			$target += ((int) floor(($now - $target) / $recur) + 1) * $recur;
-
-			reportit_compat_scheduler_set_next_start($table, (int) $schedule['id'], $target);
-
-			return true;
+			return $start + ((int) floor(($after - $start) / $step) + 1) * $step;
 		case 3: // weekly
-			$day   = 86400;
-			$week  = $day * 7;
-			$recur = max(1, (int) $schedule['recur_every']) * $week;
-			$days  = array_values(array_unique(array_filter(
-				array_map(intval(...), explode(',', (string) $schedule['day_of_week'])),
-				static fn (int $d): bool => $d >= 1 && $d <= 7
-			)));
-
-			sort($days);
-
-			// without a valid day of the week the search below could never finish
-			if (!cacti_sizeof($days) || $target === false || $now <= $target) {
-				return false;
-			}
-
-			if ($now - $target > $recur) {
-				$target += (int) floor(($now - $target) / $recur) * $recur;
-			}
-
-			// 21 days always reach a selected day after $now, the days being valid
-			for ($i = 0; $i < 21; $i++) {
-				$target += $day;
-				$key     = array_search((int) date('w', $target) + 1, $days, true);
-
-				if ($key !== false) {
-					// the first selected day starts the next recurrence
-					if ($key === 0) {
-						$target += $recur - $week;
-					}
-
-					if ($target > $now) {
-						break;
-					}
-				}
-			}
-
-			reportit_compat_scheduler_set_next_start($table, (int) $schedule['id'], $target);
-
-			return true;
+			return reportit_compat_scheduler_next_weekly_run($schedule, $start, $recur, $after);
 		case 4: // monthly
 		case 5: // monthly on day
-			$calculated = reportit_compat_scheduler_calculate_next_start($schedule, $now);
-
-			/*
-			 * An unschedulable configuration has no next start, and date()
-			 * would turn false into 1970, which reads as overdue on every
-			 * poller cycle, so next_start is left alone.
-			 */
-			if ($calculated === false) {
-				return false;
-			}
-
-			reportit_compat_scheduler_set_next_start($table, (int) $schedule['id'], $calculated);
-
-			return $target !== false && $now > $target;
+			return reportit_compat_scheduler_calculate_next_start($schedule, $after);
 	}
 
 	return false;
+}
+
+/**
+ * The first weekly run after a point in time: on a selected day, at the
+ * time of day of the start, in every recur_every-th week counted from the
+ * week of the start.
+ *
+ * @param array $schedule The schedule.
+ * @param int   $start    The start.
+ * @param int   $recur    The weeks between runs.
+ * @param int   $after    The time the run has to be later than.
+ *
+ * @return int|false The run, or false without a valid day of the week.
+ */
+function reportit_compat_scheduler_next_weekly_run(array $schedule, int $start, int $recur, int $after): int|false {
+	$days = array_filter(
+		array_map(intval(...), explode(',', (string) ($schedule['day_of_week'] ?? ''))),
+		static fn (int $d): bool => $d >= 1 && $d <= 7
+	);
+
+	if (!cacti_sizeof($days)) {
+		return false;
+	}
+
+	$s = getdate($start);
+	$a = getdate($after);
+
+	// days are counted by calendar date, so a daylight saving change does not shift them
+	$first_day = intdiv(gmmktime(0, 0, 0, $s['mon'], $s['mday'], $s['year']), 86400) - $s['wday'];
+	$from_day  = intdiv(gmmktime(0, 0, 0, $a['mon'], $a['mday'], $a['year']), 86400);
+
+	// with a valid day the search ends within 7 * ($recur + 1) days
+	for ($day = $from_day;; $day++) {
+		[$year, $month, $mday, $wday] = array_map('intval', explode(',', gmdate('Y,n,j,w', $day * 86400)));
+
+		$run = mktime($s['hours'], $s['minutes'], $s['seconds'], $month, $mday, $year);
+
+		if ($run > $after && intdiv($day - $first_day, 7) % $recur == 0 && in_array($wday + 1, $days, true)) {
+			return $run;
+		}
+	}
 }
 
 /**
@@ -726,41 +749,48 @@ function reportit_compat_scheduler_calculate_next_start(array $schedule, int $no
  * @return int|false The run, or false when there is none.
  */
 function reportit_compat_scheduler_next_start_in_year(array $schedule, int $year, int $now): int|false {
-	$months = [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-	$weeks  = [1 => 'first', 2 => 'second', 3 => 'third', 4 => 'fourth', 32 => 'last'];
-	$days   = [1 => 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-	$dates  = [];
+	$weeks = [1 => 'first', 2 => 'second', 3 => 'third', 4 => 'fourth', 32 => 'last'];
+	$days  = [1 => 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+	$time  = getdate((int) strtotime((string) $schedule['start_at']));
+	$dates = [];
 
 	$selected = static fn (string $field): array => array_map('intval', explode(',', (string) ($schedule[$field] ?? '')));
 
 	foreach ($selected('month') as $month) {
-		$smonth = $months[$month] ?? 'January';
+		// a month, week or day that is not one is skipped rather than rolled over
+		if ($month < 1 || $month > 12) {
+			continue;
+		}
 
 		if ($schedule['sched_type'] == 4) {
 			foreach ($selected('day_of_month') as $day) {
-				$dates[] = strtotime($day == 32 ? "last day of $smonth $year" : "$smonth $day $year");
+				if ($day == 32) {
+					$day = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
+				} elseif (!checkdate($month, $day, $year)) {
+					continue;
+				}
+
+				$dates[] = mktime($time['hours'], $time['minutes'], $time['seconds'], $month, $day, $year);
 			}
 		} else {
+			$name = date('F', mktime(0, 0, 0, $month, 1, $year));
+
 			foreach ($selected('monthly_week') as $week) {
 				foreach ($selected('monthly_day') as $day) {
-					$dates[] = strtotime(($weeks[$week] ?? 'first') . ' ' . ($days[$day] ?? 'Sunday') . " of $smonth $year");
+					if (isset($weeks[$week], $days[$day])) {
+						$date    = getdate((int) strtotime("{$weeks[$week]} {$days[$day]} of $name $year"));
+						$dates[] = mktime($time['hours'], $time['minutes'], $time['seconds'], $date['mon'], $date['mday'], $date['year']);
+					}
 				}
 			}
 		}
 	}
 
-	$time = date('H:i:s', (int) strtotime((string) $schedule['start_at']));
-
-	// an unparsable month/week/day combination yields false, not a date
-	$dates = array_filter($dates, static fn ($date): bool => $date !== false);
-
 	sort($dates);
 
 	foreach ($dates as $date) {
-		$candidate = strtotime(date('Y-m-d', $date) . ' ' . $time);
-
-		if ($candidate > $now) {
-			return $candidate;
+		if ($date > $now) {
+			return $date;
 		}
 	}
 
