@@ -576,12 +576,29 @@ function reportit_system_upgrade(string $old_version): void {
 	}
 
 	if (cacti_version_compare($old_version, '4.0', '<')) {
-		// the 2.x schedule migration set no start, which the scheduler needs
-		db_execute_prepared("UPDATE plugin_reportit_reports
-			SET start_at = IF(next_start > '1971-01-01', DATE_FORMAT(next_start, '%Y-%m-%d %H:%i:%s'), ?)
+		/*
+		 * The 2.x schedule migration set no start, which the scheduler needs,
+		 * and seeded next_start with tomorrow whatever the days or months
+		 * were.  The seed becomes the start, and the next run is the first
+		 * one of the schedule from then on.
+		 */
+		$migrated = db_fetch_assoc("SELECT *
+			FROM plugin_reportit_reports
 			WHERE sched_type > 1
-			AND (start_at IS NULL OR start_at = '')",
-			[date('Y-m-d 00:00:00', time() + 86400)]);
+			AND (start_at IS NULL OR start_at = '')");
+
+		foreach ((array) $migrated as $report) {
+			$seed = strtotime((string) $report['next_start']);
+
+			$report['start_at'] = date('Y-m-d H:i:s', $seed !== false && $seed > 0 ? $seed : strtotime('tomorrow'));
+
+			$next = reportit_compat_scheduler_next_run($report, time());
+
+			db_execute_prepared('UPDATE plugin_reportit_reports
+				SET start_at = ?, next_start = ?
+				WHERE id = ?',
+				[$report['start_at'], $next === false ? '0000-00-00 00:00:00' : date('Y-m-d H:i:s', $next), $report['id']]);
+		}
 
 		// a 3.0 install, unlike a 3.0 upgrade, left out the report's own recipients
 		if (!db_column_exists('plugin_reportit_reports', 'email')) {
