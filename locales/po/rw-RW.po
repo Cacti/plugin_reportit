@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Nta raporo"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Nta burenganzira"
 
@@ -1851,10 +1855,6 @@ msgstr "Umutwe wungirije (si ngombwa)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Hitamo igice cy'isaha amakuru yawe akurikira y'igihe cy'akazi azashingiraho."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
