@@ -142,7 +142,7 @@ if ($schedule == true) {
 	if (cacti_sizeof($pending)) {
 		foreach ($pending as $report) {
 			printf('Running Scheduled report %s with id %s' . PHP_EOL, $report['name'], $report['source_id']);
-			reports_run($report['id']);
+			reportit_reports_run((int) $report['id']);
 		}
 	}
 } elseif ($run_id > 0) {
@@ -961,13 +961,12 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 		$report_data = reportit_prepare_store_report_results($report_id, $queue_id, $start_time);
 
 		if ($report_data) {
-			run_error(13, $report_id, 0, "EMAIL: $error");
+			run_error(13, $report_id, 0, "EMAIL: $report_data");
 		}
 
 		// create and send out an email
 //		if (read_config_option('reportit_email') == 'on') {
 //			if ($report_definitions['report']['auto_email'] == 'on') {
-//				$error = send_scheduled_email('0', $report_id);
 //				if ($error) {
 //					run_error(13, $report_id, 0, "EMAIL: $error");
 //				} else {

@@ -27,7 +27,6 @@ require('include/auth.php');
 
 require_once(CACTI_PATH_LIBRARY . '/reports.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
-require_once(CACTI_PATH_LIBRARY . '/api_scheduler.php');
 
 if (!defined('REPORTIT_BASE_PATH')) {
 	require_once(__DIR__ . '/setup.php');
@@ -265,13 +264,13 @@ function report_filter(): void {
  *                                          displays.
  * @global array $report_states              Map of report state code
  *                                          => display label.
- * @global array $sched_types                Map of schedule type code
- *                                          => display label.
  * @global array $report_schedule_frequency  Map of schedule frequency
  *                                          code => display label.
  */
 function standard(): void {
-	global $report_actions, $minutes, $report_states, $sched_types, $report_schedule_frequency;
+	global $report_actions, $minutes, $report_states, $report_schedule_frequency;
+
+	$sched_types = reportit_schedule_types();
 
 	$columns     = 0;
 	$myId        = my_id();
@@ -487,7 +486,7 @@ function standard(): void {
 				form_selectable_cell(($report['start_date'] == '0000-00-00' ? '00-00-0000' : date(config_date_format(), strtotime($report['start_date']))) . ' - ' . ($report['start_date'] == '0000-00-00' ? '00-00-0000' : date(config_date_format(), strtotime($report['end_date']))), $report['id']);
 			}
 
-			form_selectable_cell($sched_types[$report['sched_type']], $report['id']);
+			form_selectable_cell($sched_types[$report['sched_type']] ?? '', $report['id']);
 
 			form_selectable_cell($report_states[$report['state']], $report['id']);
 
@@ -903,7 +902,7 @@ function form_save(): void {
 			$report_data['auto_email']       = (isset($post['auto_email']) ? 'on' : '');
 			$report_data['graph_permission'] = (isset($post['graph_permission']) ? 'on' : '');
 
-			$report_data = api_scheduler_augment_save($report_data, $post);
+			$report_data = reportit_scheduler_augment_save($report_data, $post);
 
 			// define the owner if it's a new configuration
 			if ($post['id'] == 0) {
@@ -1608,7 +1607,7 @@ function report_edit(): void {
 				]
 			);
 
-			api_scheduler_javascript();
+			reportit_scheduler_javascript();
 
 			$template_variables = html_report_variables($id, $template_id);
 

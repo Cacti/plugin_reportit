@@ -141,6 +141,10 @@ if (!function_exists('reportit_test_set_db_fetch_row_return')) {
 
 if (!function_exists('db_fetch_row_prepared')) {
 	function db_fetch_row_prepared($sql, $params = []) {
+		if (isset($GLOBALS['__test_db_fetch_row_prepared']) && is_callable($GLOBALS['__test_db_fetch_row_prepared'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_row_prepared'], $sql, $params);
+		}
+
 		return [];
 	}
 }
@@ -157,6 +161,10 @@ if (!function_exists('db_fetch_cell')) {
 
 if (!function_exists('db_fetch_cell_prepared')) {
 	function db_fetch_cell_prepared($sql, $params = []) {
+		if (isset($GLOBALS['__test_db_fetch_cell_prepared']) && is_callable($GLOBALS['__test_db_fetch_cell_prepared'])) {
+			return call_user_func($GLOBALS['__test_db_fetch_cell_prepared'], $sql, $params);
+		}
+
 		return '';
 	}
 }
@@ -169,6 +177,10 @@ if (!function_exists('db_index_exists')) {
 
 if (!function_exists('db_column_exists')) {
 	function db_column_exists($table, $column) {
+		if (isset($GLOBALS['__test_db_column_exists']) && is_callable($GLOBALS['__test_db_column_exists'])) {
+			return call_user_func($GLOBALS['__test_db_column_exists'], $table, $column);
+		}
+
 		return false;
 	}
 }
@@ -276,6 +288,7 @@ if (!function_exists('is_realm_allowed')) {
 
 if (!function_exists('raise_message')) {
 	function raise_message($id, $text = '', $level = 0) {
+		$GLOBALS['__test_messages'][] = ['id' => $id, 'text' => $text, 'level' => $level];
 	}
 }
 
@@ -311,6 +324,12 @@ if (!function_exists('is_error_message')) {
 
 if (!function_exists('sql_save')) {
 	function sql_save($array, $table, $key = 'id') {
+		$GLOBALS['__test_sql_saves'][] = ['table' => $table, 'row' => $array];
+
+		if (array_key_exists('__test_sql_save_return', $GLOBALS)) {
+			return $GLOBALS['__test_sql_save_return'];
+		}
+
 		return isset($array['id']) ? $array['id'] : 1;
 	}
 }
@@ -375,6 +394,27 @@ if (!defined('CACTI_PATH_BASE')) {
 	define('CACTI_PATH_BASE', $GLOBALS['config']['base_path']);
 }
 
+/*
+ * Cacti's library, as the plugin requires it through CACTI_PATH_LIBRARY: the
+ * scheduler is core's own, which only declares functions, while reports.php
+ * and poller.php are left empty so the unit process keeps the stubs above.
+ */
+if (!defined('CACTI_PATH_LIBRARY')) {
+	$library = sys_get_temp_dir() . '/reportit-unit-lib-' . getmypid();
+
+	if (!is_dir($library)) {
+		mkdir($library);
+	}
+
+	$scheduler = CACTI_PATH_BASE . '/lib/api_scheduler.php';
+
+	file_put_contents($library . '/api_scheduler.php', '<?php' . PHP_EOL . (is_file($scheduler) ? 'require_once ' . var_export($scheduler, true) . ';' : '') . PHP_EOL);
+	file_put_contents($library . '/reports.php', '<?php' . PHP_EOL);
+	file_put_contents($library . '/poller.php', '<?php' . PHP_EOL);
+
+	define('CACTI_PATH_LIBRARY', $library);
+}
+
 if (!defined('POLLER_VERBOSITY_LOW')) {
 	define('POLLER_VERBOSITY_LOW', 2);
 }
@@ -393,6 +433,32 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
 	define('MESSAGE_LEVEL_ERROR', 1);
+}
+
+if (!defined('MESSAGE_LEVEL_INFO')) {
+	define('MESSAGE_LEVEL_INFO', 4);
+}
+
+if (!function_exists('mailer')) {
+	function mailer($from, $to, $cc, $bcc, $replyto, $subject, $body, $body_text = '', $attachments = [], $headers = [], $html = true) {
+		$GLOBALS['__test_mails'][] = compact('from', 'to', 'cc', 'bcc', 'replyto', 'subject', 'body', 'body_text', 'attachments', 'headers');
+
+		return '';
+	}
+}
+
+if (!function_exists('exec_with_timeout')) {
+	function exec_with_timeout($command, &$output, &$return_code, $timeout = 1) {
+		$GLOBALS['__test_commands'][] = ['command' => $command, 'timeout' => $timeout];
+
+		return '';
+	}
+}
+
+if (!function_exists('cacti_escapeshellcmd')) {
+	function cacti_escapeshellcmd($command) {
+		return escapeshellcmd($command);
+	}
 }
 
 if (!function_exists('plugin_test_read_source')) {

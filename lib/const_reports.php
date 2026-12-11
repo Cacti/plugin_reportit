@@ -519,4 +519,4 @@ $form_array_general = [
 	]
 ];
 
-$form_array_general += api_scheduler_form();
+$form_array_general += reportit_scheduler_form();

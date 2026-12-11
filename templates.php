@@ -1091,8 +1091,8 @@ function form_save(): void {
 					FROM plugin_reportit_measurands
 					WHERE template_id = ?
 					AND id > ?
-					AND calc_formula LIKE '%$old%'",
-					[$post['template_id'], $post['id']]);
+					AND calc_formula LIKE ?",
+					[$post['template_id'], $post['id'], '%' . $old . '%']);
 
 				if (cacti_sizeof($dependencies)) {
 					foreach ($dependencies as $key => $value) {
@@ -1108,8 +1108,8 @@ function form_save(): void {
 					FROM plugin_reportit_measurands
 					WHERE template_id = ?
 					AND id > ?
-					AND calc_formula LIKE '%$old:%'",
-					[$post['template_id'], $post['id']]);
+					AND calc_formula LIKE ?",
+					[$post['template_id'], $post['id'], '%' . $old . ':%']);
 
 				if ($count != 0) {
 					session_custom_error_message('spanned', __('Interim results are used by other measurands.', 'reportit'));
@@ -1132,6 +1132,8 @@ function form_save(): void {
 		$measurand_data['data_precision'] = isset($post['data_precision']) ? $post['data_precision'] : '';
 
 		if (is_error_message()) {
+			$_SESSION['reportit_measurand_post'] = $measurand_data;
+
 			header('Location: templates.php?action=measurand_edit&tab=measurands&id=' . $post['id'] . '&template_id=' . $post['template_id']);
 		} else {
 			// Save data
@@ -2206,10 +2208,19 @@ function measurand_edit(): void {
 			$measurand_data = [];
 		}
 
-		$header_label = __('Metric Configuration [ edit: %s - %s ]', $template['name'], $measurand_data['description'], 'reportit');
+		$header_label = __('Metric Configuration [ edit: %s - %s ]', $template['name'] ?? '', $measurand_data['name'] ?? '', 'reportit');
 	} else {
 		$header_label = __('Metric Configuration [new]', 'reportit');
 	}
+
+	// what was entered when the save failed, so it can be corrected
+	if (isset($_SESSION['reportit_measurand_post']) && $_SESSION['reportit_measurand_post']['id'] == $measurand_id) {
+		$measurand_data = array_merge($measurand_data, $_SESSION['reportit_measurand_post']);
+	}
+
+	unset($_SESSION['reportit_measurand_post']);
+
+	session_custom_error_display();
 
 	$form_array = [
 		'id' => [
@@ -2309,7 +2320,7 @@ function measurand_edit(): void {
 			'friendly_name' => __('Calculation Formula', 'reportit'),
 			'description'   => __('The mathematical definition of this measurand. Allowed are all combinations of operators and operands listed below following the rules of mathematics. Use round and square brackets to signify complex terms and the order of operations.', 'reportit'),
 			'method'        => 'custom',
-			'value'         => "<textarea aria-multiline='true' cols='60' rows='5' id='calc_formula' name='calc_formula'>" . (isset($measurand_data['calc_formula']) ? $measurand_data['calc_formula'] : '') . '</textarea>'
+			'value'         => "<textarea aria-multiline='true' cols='60' rows='5' id='calc_formula' name='calc_formula'>" . html_escape($measurand_data['calc_formula'] ?? '') . '</textarea>'
 		],
 		'ops_and_opds' => [
 			'friendly_name' => __('Operators & Operands', 'reportit'),

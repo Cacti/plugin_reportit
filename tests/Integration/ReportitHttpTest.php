@@ -391,9 +391,10 @@ beforeAll(function () {
 
 	$console   = REPORTIT_E2E_REALM_CONSOLE;
 	$templates = reportit_e2e_realm('templates.php');
-	$reports   = reportit_e2e_realm('reportit.php,view.php');
+	$reports   = reportit_e2e_realm('reportit.php');
+	$viewing   = reportit_e2e_realm('view.php');
 
-	reportit_e2e_make_user('e2e_reportit_admin', [$console, $templates, $reports]);
+	reportit_e2e_make_user('e2e_reportit_admin', [$console, $templates, $reports, $viewing]);
 	reportit_e2e_make_user('e2e_reportit_console', [$console]);
 });
 

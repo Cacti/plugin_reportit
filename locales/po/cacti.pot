@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-09-28 16:07-0400\n"
+"POT-Creation-Date: 2026-12-10 20:28-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -232,15 +232,15 @@ msgstr ""
 msgid "Last 2 Years"
 msgstr ""
 
-#: include/global_arrays.php lib/const_reports.php
+#: include/global_arrays.php lib/const_reports.php lib/funct_compat.php
 msgid "Daily"
 msgstr ""
 
-#: include/global_arrays.php lib/const_reports.php
+#: include/global_arrays.php lib/const_reports.php lib/funct_compat.php
 msgid "Weekly"
 msgstr ""
 
-#: include/global_arrays.php lib/const_reports.php
+#: include/global_arrays.php lib/const_reports.php lib/funct_compat.php
 msgid "Monthly"
 msgstr ""
 
@@ -962,31 +962,38 @@ msgstr ""
 msgid "- No template available -"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Monday"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Tuesday"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Wednesday"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Thursday"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Friday"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Saturday"
 msgstr ""
 
-#: lib/const_reports.php lib/const_rrdlist.php lib/funct_runtime.php
+#: lib/const_reports.php lib/const_rrdlist.php lib/funct_compat.php
+#: lib/funct_runtime.php
 msgid "Sunday"
 msgstr ""
 
@@ -1332,6 +1339,216 @@ msgstr ""
 msgid "Average"
 msgstr ""
 
+#: lib/funct_compat.php
+msgid "Manual"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Hourly"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Monthly on Day"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Last"
+msgstr ""
+
+#: lib/funct_compat.php reportit.php
+msgid "Schedule"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Schedule Type"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "How often the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Starting Date/Time"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "When the Report first runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun the Report every X."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Days of Week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Day(s) of the week the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Months of Year"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Month(s) of the Year the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "January"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "February"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "March"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "April"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "May"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "June"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "July"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "August"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "September"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "October"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "November"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "December"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Days of Month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Day(s) of the Month the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Week(s) of Month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "What Week(s) of the Month the Report runs."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "First"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Second"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Third"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Day(s) of Week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Run Limit"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "The longest the Report may run."
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the days(s) of the week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the month(s) of the year"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the day(s) of the month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the week(s) of the month"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Select the day(s) of the week"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every X Days"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every X Weeks"
+msgstr ""
+
+#: lib/funct_compat.php
+msgid "Rerun Every X Hours"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "ERROR: You must specify the day of the week.  Disabling Report %s!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "ERROR: You must specify both the Months and Days of Month.  Disabling Report %s!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "ERROR: You must specify the Months, Weeks of Months, and Days of Week.  Disabling Report %s!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "The Report '%s' from source %s with id %s is scheduled to run!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
+msgstr ""
+
+#: lib/funct_compat.php
+#, php-format
+msgid "Cacti %s"
+msgstr ""
+
 #: lib/funct_export.php
 msgid "Report title"
 msgstr ""
@@ -1486,10 +1703,6 @@ msgstr ""
 #: reportit.php
 #, php-format
 msgid "Period %s From - To"
-msgstr ""
-
-#: reportit.php
-msgid "Schedule"
 msgstr ""
 
 #: reportit.php

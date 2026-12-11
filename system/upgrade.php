@@ -34,8 +34,6 @@
  * @return void
  */
 function reportit_system_upgrade(string $old_version): void {
-	require_once(CACTI_PATH_BASE . '/lib/api_scheduler.php');
-
 	$default_engine = db_fetch_row("SHOW GLOBAL VARIABLES LIKE 'default_storage_engine'");
 
 	if (!cacti_sizeof($default_engine)) {
@@ -464,7 +462,7 @@ function reportit_system_upgrade(string $old_version): void {
 								SET sched_type = ?,
 								enabled = ?,
 								recur_every = ?,
-								day_of_week = ?
+								day_of_week = ?,
 								next_start = ?,
 								last_started = ?
 								WHERE id = ?',
@@ -485,7 +483,7 @@ function reportit_system_upgrade(string $old_version): void {
 								SET sched_type = ?,
 								enabled = ?,
 								month = ?,
-								day_of_month = ?
+								day_of_month = ?,
 								next_start = ?,
 								last_started = ?
 								WHERE id = ?',
@@ -506,7 +504,7 @@ function reportit_system_upgrade(string $old_version): void {
 								SET sched_type = ?,
 								enabled = ?,
 								month = ?,
-								day_of_month = ?
+								day_of_month = ?,
 								next_start = ?,
 								last_started = ?
 								WHERE id = ?',
@@ -576,4 +574,75 @@ function reportit_system_upgrade(string $old_version): void {
 
 		reportit_recreate_cache_tables();
 	}
+
+	if (cacti_version_compare($old_version, '4.0', '<')) {
+		reportit_upgrade_realms();
+	}
+}
+
+/**
+ * Separates the Report Viewing realm from the Create Reports realm.
+ *
+ * Before 4.0 both realms listed view.php, which Cacti cannot tell apart: the
+ * Report Viewing realm was merged into Create Reports on install, so view.php
+ * was only reachable through Create Reports.  Create Reports keeps reportit.php
+ * alone, and a Report Viewing realm with view.php is created for every user and
+ * group holding Create Reports, so nobody loses access to the reports.
+ *
+ * @return void
+ */
+function reportit_upgrade_realms(): void {
+	$create = (int) db_fetch_cell_prepared("SELECT id
+		FROM plugin_realms
+		WHERE plugin = ?
+		AND (file LIKE '%reportit.php%' OR file LIKE '%reports.php%')
+		ORDER BY id
+		LIMIT 1",
+		['reportit']);
+
+	if ($create <= 0) {
+		return;
+	}
+
+	db_execute_prepared('UPDATE plugin_realms
+		SET file = ?, display = ?
+		WHERE id = ?',
+		['reportit.php', 'ReportIt - Create Reports', $create]);
+
+	$view = (int) db_fetch_cell_prepared('SELECT id
+		FROM plugin_realms
+		WHERE plugin = ?
+		AND file = ?',
+		['reportit', 'view.php']);
+
+	if ($view > 0) {
+		return;
+	}
+
+	$view = (int) sql_save([
+		'id'      => 0,
+		'plugin'  => 'reportit',
+		'file'    => 'view.php',
+		'display' => 'ReportIt - Report Viewing',
+	], 'plugin_realms');
+
+	if ($view <= 0) {
+		cacti_log('WARNING: Unable to create the ReportIt - Report Viewing realm', false, 'REPORTIT');
+
+		return;
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO user_auth_realm
+		(realm_id, user_id)
+		SELECT ?, user_id
+		FROM user_auth_realm
+		WHERE realm_id = ?',
+		[$view + 100, $create + 100]);
+
+	db_execute_prepared('INSERT IGNORE INTO user_auth_group_realm
+		(realm_id, group_id)
+		SELECT ?, group_id
+		FROM user_auth_group_realm
+		WHERE realm_id = ?',
+		[$view + 100, $create + 100]);
 }
