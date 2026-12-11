@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Geen verslae"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Nie gemagtig nie"
 
@@ -1851,10 +1855,6 @@ msgstr "Subopskrif (opsioneel)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Kies die tydsone waarop u volgende skoftydinligting gebaseer sal wees."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
