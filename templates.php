@@ -1490,7 +1490,7 @@ function form_actions(): void {
 					[$id]);
 
 				foreach ($template_reports as $key => $value) {
-					$ds_list[$template_identifier][] = "<a href='./reports.php?action=report_edit&id={$template_reports[$key]['id']}'>" . html_escape($template_reports[$key]['description']) . '</a>';
+					$ds_list[$template_identifier][] = "<a href='reportit.php?action=report_edit&id={$template_reports[$key]['id']}'>" . html_escape($template_reports[$key]['description']) . '</a>';
 				}
 			}
 		}

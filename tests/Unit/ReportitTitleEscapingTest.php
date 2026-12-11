@@ -168,7 +168,8 @@ describe('stored names on confirmation pages', function () {
 		]);
 
 		reportit_test_expect_escaped_name($html);
-		expect($html)->toStartWith("<a href='./reports.php?action=report_edit&id=7'>");
+		expect($html)->toStartWith("<a href='reportit.php?action=report_edit&id=7'>");
+		expect(is_file(__DIR__ . '/../../reportit.php'))->toBeTrue();
 	});
 });
 
@@ -251,6 +252,20 @@ describe('template fields in the import summary', function () {
 	});
 });
 
+describe('the export header in the XML export', function () {
+	it('escapes the header and keeps the XML comment well formed', function () {
+		$statement = reportit_test_page_statement('lib/funct_export.php', '/print [^\n]*<!--[^\n]*\$header[^\n]*;/');
+
+		$xml = reportit_test_run_page_code($statement, [
+			'header' => "Report --> \x01" . REPORTIT_TEST_STORED_NAME . ' ---',
+		]);
+
+		expect($xml)->not->toContain('<script>')->not->toContain('"q"');
+		expect(substr_count($xml, '--'))->toBe(2);
+		expect(simplexml_load_string($xml . '<cacti/>'))->not->toBeFalse();
+	});
+});
+
 describe('stored names in the SpreadsheetML export', function () {
 	it('escapes cell text as XML and keeps numbers numeric', function () {
 		$cell = sml_cell('# Report title: ' . REPORTIT_TEST_STORED_NAME, true);
@@ -262,7 +277,7 @@ describe('stored names in the SpreadsheetML export', function () {
 			->toContain("ss:Type='String'");
 
 		expect(sml_cell('42.5'))->toContain("ss:Type='Number'")->toContain('>42.5<');
-		expect(simplexml_load_string('<Row xmlns:ss="urn:x">' . sml_cell(REPORTIT_TEST_STORED_NAME) . '</Row>'))->not->toBeFalse();
+		expect(simplexml_load_string('<Row xmlns:ss="urn:x">' . sml_cell("\x01" . REPORTIT_TEST_STORED_NAME) . '</Row>'))->not->toBeFalse();
 	});
 
 	it('escapes the report title in the worksheet name', function () {
