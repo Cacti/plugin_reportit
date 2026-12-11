@@ -1768,6 +1768,10 @@ msgid "No reports"
 msgstr "Нет отчётов"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Не разрешено"
 
@@ -1852,10 +1856,6 @@ msgstr "Подзаголовок (необязательный)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Выберите часовой пояс, на котором будет основана следующая информация о времени смены."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
