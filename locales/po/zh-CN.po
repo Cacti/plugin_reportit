@@ -1768,6 +1768,10 @@ msgid "No reports"
 msgstr "无报告"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "未经授权"
 
@@ -1852,10 +1856,6 @@ msgstr "副标题 （可选）"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "选择您的后续 shifttime 信息所基于的时区。"
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
