@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Babu rahotanni"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Ba A Ba Da Iko Ba"
 
@@ -1851,10 +1855,6 @@ msgstr "Ƙaramin Take (na zaɓi)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Zaɓi yankin lokacin da bayanan lokacin aikinka na gaba za su dogara a kai."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
