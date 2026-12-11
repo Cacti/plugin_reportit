@@ -1767,6 +1767,10 @@ msgid "No reports"
 msgstr "Hakuna ripoti"
 
 #: reportit.php
+msgid "Permission denied"
+msgstr ""
+
+#: reportit.php
 msgid "Not Authorized"
 msgstr "Haijaidhinishwa"
 
@@ -1851,10 +1855,6 @@ msgstr "Kichwa Kidogo (si lazima)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Chagua saa za eneo ambapo maelezo yako yanayofuata ya muda wa zamu yatategemea."
-
-#: reportit.php
-msgid "Permission denied"
-msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
