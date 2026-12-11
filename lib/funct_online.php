@@ -184,19 +184,18 @@ function only_viewer(): bool {
  *              realm, false otherwise.
  */
 function user_auth_realm(int $realm_id, int $user_id): bool {
-	$verified = db_fetch_cell('
-		SELECT user_auth.id FROM user_auth
-			LEFT JOIN (
-				SELECT user_id from user_auth_realm WHERE realm_id = ' . $realm_id . '
-			) AS user_realm ON user_auth.id = user_realm.user_id
-			LEFT JOIN (
-				SELECT user_auth_group_members.user_id FROM user_auth_group_members
-				INNER JOIN user_auth_group_realm ON
-					user_auth_group_members.group_id = user_auth_group_realm.group_id
-				WHERE user_auth_group_realm.realm_id = ' . $realm_id . '
-			) AS group_member ON group_member.user_id = user_auth.id
-			WHERE user_auth.id = ' . $user_id . ' AND (group_member.user_id IS NOT NULL OR user_realm.user_id IS NOT NULL)'
-	);
+	$verified = db_fetch_cell_prepared('SELECT user_auth.id FROM user_auth
+		LEFT JOIN (
+			SELECT user_id from user_auth_realm WHERE realm_id = ?
+		) AS user_realm ON user_auth.id = user_realm.user_id
+		LEFT JOIN (
+			SELECT user_auth_group_members.user_id FROM user_auth_group_members
+			INNER JOIN user_auth_group_realm ON
+				user_auth_group_members.group_id = user_auth_group_realm.group_id
+			WHERE user_auth_group_realm.realm_id = ?
+		) AS group_member ON group_member.user_id = user_auth.id
+		WHERE user_auth.id = ? AND (group_member.user_id IS NOT NULL OR user_realm.user_id IS NOT NULL)',
+		[$realm_id, $realm_id, $user_id]);
 
 	return ($verified) ? true : false;
 }
@@ -223,6 +222,58 @@ function re_owner(): bool {
  */
 function re_admin(): bool {
 	return user_auth_realm(REPORTIT_USER_ADMIN, (int) my_id()) ? true : false;
+}
+
+/**
+ * Keeps the reports of a list that the current user may act on: every one
+ * for a user with the ReportIt admin realm, otherwise only the user's own.
+ * Called from the report bulk actions in reportit.php to build their
+ * confirmation list.
+ *
+ * @param array $report_ids The report ids, as posted.
+ *
+ * @return int[] The ids of the reports the user may act on.
+ */
+function reportit_my_report_ids(array $report_ids): array {
+	$ids = array_values(array_unique(array_filter(array_map('intval', $report_ids), fn ($id) => $id > 0)));
+
+	if (!cacti_sizeof($ids) || re_admin()) {
+		return $ids;
+	}
+
+	$reports = db_fetch_assoc_prepared('SELECT id
+		FROM plugin_reportit_reports
+		WHERE user_id = ?
+		AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
+		array_merge([(int) my_id()], $ids));
+
+	return array_map('intval', array_column(is_array($reports) ? $reports : [], 'id'));
+}
+
+/**
+ * Returns the owner to save with a report's general settings. A new report
+ * belongs to its creator. Only a user with the ReportIt admin realm may
+ * give a report another owner; any other user keeps the report, whatever
+ * owner was posted. Called from form_save() in reportit.php.
+ *
+ * @param int   $report_id The report id, 0 for a new report.
+ * @param mixed $owner     The posted owner, if any.
+ *
+ * @return int The user id to save as the report's owner.
+ */
+function reportit_report_owner_to_save(int $report_id, mixed $owner): int {
+	if ($report_id == 0 || !re_admin()) {
+		return (int) my_id();
+	}
+
+	if (is_numeric($owner) && (int) $owner > 0) {
+		return (int) $owner;
+	}
+
+	return (int) db_fetch_cell_prepared('SELECT user_id
+		FROM plugin_reportit_reports
+		WHERE id = ?',
+		[$report_id]);
 }
 
 /**

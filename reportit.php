@@ -650,14 +650,15 @@ function form_save(): void {
 		$post['tab'] = 'general';
 	}
 
-	// stop if user is not authorised to save a report config
-	if ($post['tab'] != 'items') {
-		if ($post['id'] != 0) {
-			my_report($post['id']);
-		}
-	} elseif ($post['report_id'] != 0) {
-		my_report($post['report_id']);
+	// stop if user is not authorised to save a report config; only the
+	// general settings create a report, every other tab needs an existing one
+	$checked_id = (int) ($post['tab'] == 'items' ? ($post['report_id'] ?? 0) : ($post['id'] ?? 0));
+
+	if ($checked_id == 0 && $post['tab'] != 'general' && $post['tab'] != 'admin') {
+		die_html_custom_error(__('Permission denied', 'reportit'), true);
 	}
+
+	my_report($checked_id);
 
 	if (!re_owner()) {
 		die_html_custom_error(__('Not Authorized', 'reportit'), true); // this should normally done by Cacti itself
@@ -897,7 +898,7 @@ function form_save(): void {
 		default:
 			$report_data['id']               = $post['id'];
 
-			$report_data['user_id']          = isset($post['owner']) ? $post['owner'] : '';
+			$report_data['user_id']          = reportit_report_owner_to_save((int) $post['id'], $post['owner'] ?? null);
 			$report_data['name']             = $post['name'];
 			$report_data['template_id']      = $post['template_id'];
 			$report_data['public']           = (isset($post['public']) ? 'on' : '');
@@ -916,11 +917,6 @@ function form_save(): void {
 			$report_data['graph_permission'] = (isset($post['graph_permission']) ? 'on' : '');
 
 			$report_data = reportit_scheduler_augment_save($report_data, $post);
-
-			// define the owner if it's a new configuration
-			if ($post['id'] == 0) {
-				$report_data['user_id'] = my_id();
-			}
 
 			// Now we've to keep our variables
 			$vars     = [];
@@ -1766,19 +1762,17 @@ function rrdlist_edit(): void {
 
 	$enable_tmz = read_config_option('reportit_use_tmz');
 
+	// only a data item of the report checked above
 	$rrdlist_data = db_fetch_row_prepared('SELECT a.*, b.name_cache
 		FROM plugin_reportit_data_items AS a
 		LEFT JOIN data_template_data AS b
 		ON b.local_data_id=a.id
-		WHERE a.id = ?',
-		[get_request_var('id')]);
+		WHERE a.id = ?
+		AND a.report_id = ?',
+		[get_request_var('id'), get_request_var('report_id')]);
 
-	if (!is_array($rrdlist_data)) {
-		$rrdlist_data = [];
-	}
-
-	if (cacti_sizeof($rrdlist_data)) {
-		set_request_var('report_id', $rrdlist_data['report_id']);
+	if (!is_array($rrdlist_data) || !cacti_sizeof($rrdlist_data)) {
+		die_html_custom_error(__('Permission denied', 'reportit'), true);
 	}
 
 	$header_label = __esc('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
@@ -1901,6 +1895,23 @@ function rrdlist_edit(): void {
 }
 
 /**
+ * Stops the request unless the posted report id names an existing report
+ * the current user may change. Called from form_actions() for the data
+ * item actions, which always act on the items of one report.
+ *
+ * @return void
+ */
+function reportit_items_report_check(): void {
+	$report_id = (int) get_filter_request_var('id');
+
+	if ($report_id == 0) {
+		die_html_custom_error(__('Permission denied', 'reportit'), true);
+	}
+
+	my_report($report_id);
+}
+
+/**
  * Handles the bulk-action confirmation page/submission for either the
  * Reports list or a report's RRD items list (which list depends on the
  * current 'tab'): on first display, renders a confirmation box listing
@@ -1928,6 +1939,11 @@ function form_actions(): void {
 	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(general|presets|admin|email|items)$/']]);
 	// ====================================================
 
+	// only report managers take ownership, on the confirmation page as well
+	if (get_request_var('tab') != 'items' && get_request_var('drp_action') == '6' && !re_admin()) {
+		die_html_custom_error(__('Permission denied', 'reportit'), true);
+	}
+
 	if (get_request_var('tab') != 'items') {
 		if (isset_request_var('selected_items')) {
 			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
@@ -1939,10 +1955,6 @@ function form_actions(): void {
 			// every report acted on is the user's own, unless they manage reports
 			foreach ($selected_items as $id) {
 				my_report((int) $id);
-			}
-
-			if (get_request_var('drp_action') == '6' && !re_admin()) {
-				die_html_custom_error(__('Permission denied', 'reportit'), true);
 			}
 
 			if (get_request_var('drp_action') == '1') { // Run Report Now
@@ -1989,7 +2001,7 @@ function form_actions(): void {
 			exit;
 		}
 	} elseif (isset_request_var('selected_items')) {
-		my_report((int) get_filter_request_var('id'));
+		reportit_items_report_check();
 
 		$selected_items = sanitize_unserialize_selected_items(get_request_var('selected_items'));
 
@@ -2003,6 +2015,11 @@ function form_actions(): void {
 
 		header('Location: reportit.php?action=report_edit&tab=items&id=' . get_request_var('id'));
 		exit;
+	}
+
+	// the data items confirmed below are those of this report
+	if (get_request_var('tab') == 'items') {
+		reportit_items_report_check();
 	}
 
 	top_header();
@@ -2026,18 +2043,18 @@ function form_actions(): void {
 			}
 		}
 
-		// Fetch report details
-		if (cacti_sizeof($report_ids)) {
-			$reports_sql = 'SELECT id, name, state
-				FROM plugin_reportit_reports
-				WHERE id IN (' . implode(',', $report_ids) . ")
-				AND state <> 1
-				$limit_state";
+		// Fetch report details, of the reports the user may act on only
+		$report_ids = reportit_my_report_ids($report_ids);
 
-			$reports = db_fetch_assoc($reports_sql);
+		if (cacti_sizeof($report_ids)) {
+			$reports = db_fetch_assoc_prepared('SELECT id, name, state
+				FROM plugin_reportit_reports
+				WHERE id IN (' . implode(',', array_fill(0, count($report_ids), '?')) . ")
+				AND state <> 1
+				$limit_state",
+				$report_ids);
 		} else {
-			$reports_sql = '';
-			$reports     = [];
+			$reports = [];
 		}
 
 		$section = '';
@@ -2067,7 +2084,7 @@ function form_actions(): void {
 		$report_ids = [];
 
 		if ($reports === false || empty($reports)) {
-			print "<tr><td class='textArea'><span class='textError'>" . __('You must select at least one unlocked, not running, report.', 'reportit') . "</span>$reports_sql</td></tr>";
+			print "<tr><td class='textArea'><span class='textError'>" . __('You must select at least one unlocked, not running, report.', 'reportit') . '</span></td></tr>';
 			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>";
 		} else {
 			print "<tr><td class='textArea'>$section</td></tr><tr><td>";

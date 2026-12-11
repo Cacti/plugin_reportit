@@ -1,5 +1,9 @@
 # ChangeLog
 
+--- develop ---
+
+* security: Check report ownership on every report action for users without ReportIt administration: the bulk action confirmation pages list only the user's own reports, the data item pages open only the items of the report being edited, the report graph link follows the report view permission, and only a report manager can change a report's owner
+
 --- 4.0 ---
 
 * security: Check every metric formula and abbreviation of an imported template with the metric form's rules and remove the template again when one is refused, and check the formulas before a report runs, since formulas are calculated with eval(); a Manage Reports user could otherwise run commands on the Cacti server through an uploaded template

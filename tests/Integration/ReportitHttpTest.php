@@ -309,6 +309,7 @@ function reportit_e2e_cleanup(): void {
 	reportit_e2e_exec("DELETE FROM plugin_reportit_data_source_items WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_measurands WHERE template_id IN (SELECT id FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%')");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_data_items WHERE report_id IN (SELECT id FROM plugin_reportit_reports WHERE name LIKE 'e2e-reportit%')");
+	reportit_e2e_exec('DELETE FROM plugin_reportit_data_items WHERE report_id = 0 AND id = 990003');
 	reportit_e2e_exec("DELETE FROM plugin_reportit_reports WHERE name LIKE 'e2e-reportit%'");
 	reportit_e2e_exec("DELETE FROM plugin_reportit_templates WHERE name LIKE 'e2e-reportit%'");
 	reportit_e2e_exec('DELETE FROM data_template_rrd WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
@@ -695,5 +696,108 @@ describe('the report actions of a user who creates reports but does not manage t
 
 		expect($result['body'])->toContain('Permission denied')
 			->and((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_data_items WHERE report_id = ?', [$this->theirs]))->toBe(1);
+	});
+
+	it('lists only their own reports on the confirmation page', function () {
+		$result = reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php', [
+			'action'               => 'actions',
+			'tab'                  => 'general',
+			'drp_action'           => '2',
+			'chk_' . $this->mine   => 'on',
+			'chk_' . $this->theirs => 'on',
+		]);
+
+		expect($result['body'])->toContain('e2e-reportit-mine')
+			->not->toContain('e2e-reportit-theirs');
+	});
+
+	it('refuses the Take Ownership confirmation page', function () {
+		$result = reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php', [
+			'action'               => 'actions',
+			'tab'                  => 'general',
+			'drp_action'           => '6',
+			'chk_' . $this->theirs => 'on',
+		]);
+
+		expect($result['body'])->toContain('Permission denied')
+			->not->toContain('e2e-reportit-theirs');
+	});
+
+	it('refuses the data item confirmation page of another user\'s report', function () {
+		reportit_e2e_exec('INSERT INTO plugin_reportit_data_items (id, report_id, description) VALUES (?, ?, ?)', [990001, $this->theirs, 'e2e-item']);
+
+		$result = reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php?tab=items&id=' . $this->theirs, [
+			'action'     => 'actions',
+			'tab'        => 'items',
+			'id'         => (string) $this->theirs,
+			'drp_action' => '2',
+			'chk_990001' => 'on',
+		]);
+
+		expect($result['body'])->toContain('Permission denied');
+	});
+
+	it('does not open a data item of another user\'s report through their own', function () {
+		reportit_e2e_exec('INSERT INTO plugin_reportit_data_items (id, report_id, description) VALUES (?, ?, ?)', [990001, $this->theirs, 'e2e-reportit-their-item']);
+
+		$result = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/reportit.php?action=rrdlist_edit&tab=items&id=990001&report_id=' . $this->mine);
+
+		expect($result['body'])->toContain('Permission denied')
+			->not->toContain('e2e-reportit-their-item');
+	});
+
+	it('opens a data item of their own report', function () {
+		reportit_e2e_exec('INSERT INTO plugin_reportit_data_items (id, report_id, description) VALUES (?, ?, ?)', [990002, $this->mine, 'e2e-reportit-my-item']);
+
+		$result = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/reportit.php?action=rrdlist_edit&tab=items&id=990002&report_id=' . $this->mine);
+
+		expect($result['body'])->toContain('e2e-reportit-my-item')
+			->not->toContain('Permission denied');
+	});
+
+	it('refuses email settings and data items saved without a report', function (array $fields) {
+		$reports = (int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_reports');
+		$items   = (int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_data_items WHERE report_id = 0');
+
+		$result = reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php', $fields);
+
+		expect($result['body'])->toContain('Permission denied')
+			->and((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_reports'))->toBe($reports)
+			->and((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_data_items WHERE report_id = 0'))->toBe($items);
+	})->with([
+		'email settings' => [['action' => 'save', 'tab' => 'email', 'id' => '0', 'email_subject' => 'e2e', 'email_body' => 'e2e', 'email_format' => '1']],
+		'a data item'    => [['action' => 'save', 'tab' => 'items', 'id' => '990003', 'report_id' => '0', 'start_day' => '0', 'end_day' => '6', 'start_time' => '0', 'end_time' => '0', 'subhead' => '']],
+		'a data source'  => [['action' => 'actions', 'tab' => 'items', 'id' => '0', 'drp_action' => '3', 'selected_items' => serialize(['990003'])]],
+	]);
+
+	it('keeps their report when a save names another owner', function () {
+		$result = reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php', [
+			'action'      => 'save',
+			'tab'         => 'general',
+			'id'          => (string) $this->mine,
+			'template_id' => (string) reportit_e2e_cell('SELECT template_id FROM plugin_reportit_reports WHERE id = ?', [$this->mine]),
+			'name'        => 'e2e-reportit-mine-renamed',
+			'owner'       => (string) $this->admin,
+			'sliding'     => 'on',
+			'start_date'  => '2026-01-01',
+			'end_date'    => '2026-01-02',
+			'sched_type'  => '1',
+			'start_at'    => '2026-01-01 00:00',
+			'recur_every' => '1',
+			'run_limit'   => '0',
+		]);
+
+		$report = reportit_e2e_rows('SELECT user_id, name FROM plugin_reportit_reports WHERE id = ?', [$this->mine])[0];
+
+		expect($result['status'])->toBe(302)
+			->and($report['name'])->toBe('e2e-reportit-mine-renamed')
+			->and((int) $report['user_id'])->toBe($this->owner);
+	});
+
+	it('refuses the graph of another user\'s private report', function () {
+		$result = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/view.php?action=show_graph_overview&id=' . $this->theirs . '&rrd=1&cache=-1');
+
+		expect($result['status'])->not->toBe(302)
+			->and($result['body'])->toContain('Permission denied');
 	});
 });
