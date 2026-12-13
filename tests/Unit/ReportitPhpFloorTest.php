@@ -112,6 +112,7 @@ it('queues a visible error for each refused lifecycle action in a web request', 
 	$listener = stream_socket_server('tcp://127.0.0.1:0');
 	expect($listener)->not->toBeFalse();
 	$address = stream_socket_get_name($listener, false);
+	$url     = 'http://127.0.0.1:' . parse_url('tcp://' . $address, PHP_URL_PORT) . '/';
 	fclose($listener);
 
 	$router = tempnam(sys_get_temp_dir(), 'reportit-floor-');
@@ -169,7 +170,7 @@ PHP;
 			set_error_handler(static fn () => true);
 
 			try {
-				$body = file_get_contents('http://' . $address . '/', false, $context);
+				$body = file_get_contents($url, false, $context);
 			} finally {
 				restore_error_handler();
 			}
