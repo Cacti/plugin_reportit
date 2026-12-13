@@ -12,8 +12,11 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_reportit/blob/develop/INFO) | 4.0 | 1.2.32 |
+| [4.0.1 release](https://github.com/Cacti/plugin_reportit/releases/tag/v4.0.1) | 4.0.1 | 1.2.32 |
+| [Source branch](https://github.com/Cacti/plugin_reportit/blob/develop/INFO) | 4.0.1 | 1.2.32 |
 | [Published v1.1.4](https://github.com/Cacti/plugin_reportit/releases/tag/v1.1.4) | 1.1.4 | 1.2.27 |
+
+4.0.1 is the current release; 4.0 was the first release of the 4.0 line.
 
 Use the published release’s assets and tagged documentation when installing that
 package. Branch code can include later changes, even when its version number
