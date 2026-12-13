@@ -2,6 +2,7 @@
 
 --- develop ---
 
+* issue#184: Declare the PHP version the plugin needs: `INFO` now says `php = 8.1` (the plugin uses first-class callable syntax, added in PHP 8.1, and nothing newer; `composer.json` still says 8.3), and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated error in the web UI, CLI output and Cacti log instead of a parse error, as Thold does; `compat` is unchanged
 * security: Check report ownership on every report action for users without ReportIt administration: the bulk action confirmation pages list only the user's own reports, the data item pages open only the items of the report being edited, the report graph link follows the report view permission, and only a report manager can change a report's owner
 
 --- 4.0 ---

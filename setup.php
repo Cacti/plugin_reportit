@@ -22,7 +22,44 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once(__DIR__ . '/lib/funct_compat.php');
+/**
+ * Reports whether the running PHP meets this plugin's minimum, which INFO
+ * declares as `php`. Cacti reads no PHP requirement from INFO, so
+ * plugin_reportit_install(), plugin_reportit_upgrade() and
+ * plugin_reportit_check_config() enforce it: Cacti leaves a plugin whose
+ * install returns false with its hooks disabled and refuses to enable one
+ * whose check_config returns false. The plugin uses first-class callable
+ * syntax, which PHP 8.1 introduced, and nothing newer.
+ *
+ * @param int|null $version_id A PHP_VERSION_ID to test; null tests the
+ *                             running interpreter.
+ *
+ * @return bool True when the PHP version is supported.
+ */
+function reportit_php_supported(?int $version_id = null): bool {
+	return ($version_id ?? PHP_VERSION_ID) >= 80100;
+}
+
+/**
+ * Builds the message logged when the PHP version is not supported.
+ *
+ * @param int|null $version_id A PHP_VERSION_ID to describe; null describes
+ *                             the running interpreter.
+ *
+ * @return string The translated message naming the required and the running
+ *                version.
+ */
+function reportit_php_unsupported_message(?int $version_id = null): string {
+	$version_id ??= PHP_VERSION_ID;
+
+	return __('ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', '8.1', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100), 'reportit');
+}
+
+// lib/funct_compat.php does not parse before PHP 8.1, so on an older PHP it
+// stays unloaded and this file can still report the requirement.
+if (reportit_php_supported()) {
+	require_once(__DIR__ . '/lib/funct_compat.php');
+}
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -45,11 +82,27 @@ function plugin_reportit_csp_nonce(): string {
  * navigation text, config arrays/settings, poller bottom, log regex)
  * and admin realms (viewing/creating/managing reports), then runs the
  * initial database schema setup. Called by Cacti's plugin architecture
- * when the plugin is installed.
+ * when the plugin is installed. Refuses, and registers nothing, on a PHP
+ * older than the plugin's minimum.
  *
- * @return void
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return bool|null False when the PHP version is not supported; otherwise
+ *                   null.
  */
-function plugin_reportit_install(): void {
+function plugin_reportit_install(?int $php_version_id = null): ?bool {
+	if (!reportit_php_supported($php_version_id)) {
+		$message = reportit_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'REPORTIT');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('reportit_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
+
+		return false;
+	}
+
 	api_plugin_register_hook('reportit', 'top_header_tabs',       'reportit_show_tab',             'setup.php');
 	api_plugin_register_hook('reportit', 'top_graph_header_tabs', 'reportit_show_tab',             'setup.php');
 	api_plugin_register_hook('reportit', 'draw_navigation_text',  'reportit_draw_navigation_text', 'setup.php');
@@ -74,6 +127,8 @@ function plugin_reportit_install(): void {
 	if (reportit_cacti_pre13()) {
 		reportit_create_report_queue_tables();
 	}
+
+	return null;
 }
 
 /**
@@ -104,22 +159,54 @@ function plugin_reportit_uninstall(): bool {
 /**
  * Plugin config-check hook: ensures the plugin's schema/hooks are up to
  * date by delegating to reportit_check_upgrade(). Called by Cacti's
- * plugin architecture on relevant page loads.
+ * plugin architecture on relevant page loads. Refuses (false) and logs why
+ * when the PHP version is not supported, which keeps Cacti from enabling the
+ * plugin.
  *
- * @return bool The result of reportit_check_upgrade() (always true).
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return bool False when the PHP version is not supported; otherwise the
+ *              result of reportit_check_upgrade() (always true).
  */
-function plugin_reportit_check_config(): bool {
+function plugin_reportit_check_config(?int $php_version_id = null): bool {
+	if (!reportit_php_supported($php_version_id)) {
+		$message = reportit_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'REPORTIT');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('reportit_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
+
+		return false;
+	}
+
 	return reportit_check_upgrade();
 }
 
 /**
  * Plugin upgrade hook: brings the plugin's schema/hooks up to date by
  * delegating to reportit_check_upgrade(). Called by Cacti's plugin
- * architecture when the plugin is upgraded to a new version.
+ * architecture when the plugin is upgraded to a new version. Refuses (false)
+ * and logs why when the PHP version is not supported.
  *
- * @return bool Always true.
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return bool False when the PHP version is not supported; otherwise true.
  */
-function plugin_reportit_upgrade(): bool {
+function plugin_reportit_upgrade(?int $php_version_id = null): bool {
+	if (!reportit_php_supported($php_version_id)) {
+		$message = reportit_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'REPORTIT');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('reportit_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
+
+		return false;
+	}
+
 	reportit_check_upgrade();
 
 	return true;
