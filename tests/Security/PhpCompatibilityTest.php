@@ -24,9 +24,8 @@
 
 /*
  * Verify plugin source files do not use PHP 8.4+/8.5-only syntax.
- * This plugin's floor version is PHP 8.3, matching the shared CI test
- * matrix (php: ['8.3', '8.4', '8.5']) - this repo tracks Cacti's `develop` branch
- * rather than `1.2.x`, which requires PHP 8.3+.
+ * This plugin's own floor is PHP 8.1 (`php` in INFO); the shared CI test
+ * matrix starts at PHP 8.3 because Cacti develop requires it.
  */
 
 // Discovered recursively so new production PHP files are covered automatically.
