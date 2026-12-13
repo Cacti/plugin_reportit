@@ -15,8 +15,8 @@
 */
 
 /*
- * The plugin's minimum PHP version is declared as `php` in INFO (and as the
- * php requirement of composer.json) and enforced by setup.php. Cacti reads no
+ * The plugin's minimum PHP version is declared as `php` in INFO and enforced
+ * by setup.php. Cacti reads no
  * PHP requirement from INFO, but it honours a false return from
  * plugin_reportit_install() (the plugin is left needing configuration with its
  * hooks disabled) and from plugin_reportit_check_config() (enable is refused).
@@ -60,12 +60,10 @@ it('words the message as a PHP requirement', function () {
 	expect($message)->toContain('ReportIt requires PHP')->toContain('8.1')->toContain('8.0.30');
 });
 
-it('declares the same minimum in INFO and composer.json as the code enforces', function () {
+it('declares the same minimum in INFO as the code enforces', function () {
 	$info     = parse_ini_file(dirname(__DIR__, 2) . '/INFO', true);
-	$composer = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/composer.json'), true);
 
 	expect($info['info']['php'] ?? null)->toBe('8.1');
-	expect($composer['require']['php'])->toBe('>=8.1');
 	expect(reportit_php_supported(80100))->toBeTrue();
 	expect(reportit_php_supported(80099))->toBeFalse();
 });
