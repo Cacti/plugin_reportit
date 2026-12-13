@@ -55,7 +55,9 @@ it('checks the running interpreter when no version is given', function () {
 });
 
 it('words the message as a PHP requirement', function () {
-	expect(reportit_php_unsupported_message(80030))->toContain('ReportIt requires PHP');
+	$message = reportit_php_unsupported_message(80030);
+
+	expect($message)->toContain('ReportIt requires PHP')->toContain('8.1')->toContain('8.0.30');
 });
 
 it('declares the same minimum in INFO and composer.json as the code enforces', function () {
