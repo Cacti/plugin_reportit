@@ -31,6 +31,8 @@ beforeEach(function () {
 	$GLOBALS['__test_registered_hooks']  = [];
 	$GLOBALS['__test_registered_realms'] = [];
 	$GLOBALS['__test_cacti_log']         = [];
+	$GLOBALS['__test_cacti_log_stdout']  = [];
+	$GLOBALS['__test_messages']          = [];
 	$_SERVER['PHP_SELF']                 = '/graphs.php';
 });
 
@@ -80,6 +82,8 @@ it('refuses to install on an unsupported PHP before touching anything', function
 	expect($GLOBALS['__test_registered_realms'])->toBeEmpty();
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log_stdout'])->toBe([true]);
+	expect($GLOBALS['__test_messages'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'][0])->toContain('ReportIt requires PHP');
 });
 
@@ -87,12 +91,16 @@ it('refuses to be enabled on an unsupported PHP and logs why', function () {
 	expect(plugin_reportit_check_config(70433))->toBeFalse();
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log_stdout'])->toBe([true]);
+	expect($GLOBALS['__test_messages'])->toBeEmpty();
 });
 
 it('refuses to upgrade on an unsupported PHP before touching anything', function () {
 	expect(plugin_reportit_upgrade(80030))->toBeFalse();
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log_stdout'])->toBe([true]);
+	expect($GLOBALS['__test_messages'])->toBeEmpty();
 });
 
 it('does not refuse a supported PHP', function () {

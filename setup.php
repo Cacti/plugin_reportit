@@ -93,7 +93,12 @@ function plugin_reportit_csp_nonce(): string {
  */
 function plugin_reportit_install(?int $php_version_id = null): ?bool {
 	if (!reportit_php_supported($php_version_id)) {
-		cacti_log(reportit_php_unsupported_message($php_version_id), false, 'REPORTIT');
+		$message = reportit_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'REPORTIT');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('reportit_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
 
 		return false;
 	}
@@ -166,7 +171,12 @@ function plugin_reportit_uninstall(): bool {
  */
 function plugin_reportit_check_config(?int $php_version_id = null): bool {
 	if (!reportit_php_supported($php_version_id)) {
-		cacti_log(reportit_php_unsupported_message($php_version_id), false, 'REPORTIT');
+		$message = reportit_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'REPORTIT');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('reportit_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
 
 		return false;
 	}
@@ -187,7 +197,12 @@ function plugin_reportit_check_config(?int $php_version_id = null): bool {
  */
 function plugin_reportit_upgrade(?int $php_version_id = null): bool {
 	if (!reportit_php_supported($php_version_id)) {
-		cacti_log(reportit_php_unsupported_message($php_version_id), false, 'REPORTIT');
+		$message = reportit_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'REPORTIT');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('reportit_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
 
 		return false;
 	}
