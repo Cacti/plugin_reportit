@@ -107,3 +107,110 @@ it('does not refuse a supported PHP', function () {
 	expect(plugin_reportit_upgrade(80100))->toBeTrue();
 	expect($GLOBALS['__test_cacti_log'])->toBeEmpty();
 });
+
+it('queues a visible error for each refused lifecycle action in a web request', function () {
+	$listener = stream_socket_server('tcp://127.0.0.1:0');
+	expect($listener)->not->toBeFalse();
+	$address = stream_socket_get_name($listener, false);
+	fclose($listener);
+
+	$router = tempnam(sys_get_temp_dir(), 'reportit-floor-');
+	$log    = tempnam(sys_get_temp_dir(), 'reportit-floor-log-');
+	$root   = dirname(__DIR__, 2);
+	$script = <<<'PHP'
+<?php
+require BOOTSTRAP;
+if (function_exists('xdebug_start_code_coverage')) {
+	xdebug_start_code_coverage(XDEBUG_CC_UNUSED | XDEBUG_CC_DEAD_CODE);
+} elseif (function_exists('pcov\start')) {
+	\pcov\start();
+}
+require SOURCE;
+$results = [];
+foreach (['plugin_reportit_install', 'plugin_reportit_check_config', 'plugin_reportit_upgrade'] as $hook) {
+	$GLOBALS['__test_messages'] = [];
+	$GLOBALS['__test_db_calls'] = [];
+	$GLOBALS['__test_registered_hooks'] = [];
+	$GLOBALS['__test_registered_realms'] = [];
+	$results[] = [
+		'result' => $hook(80030),
+		'messages' => $GLOBALS['__test_messages'],
+		'db' => $GLOBALS['__test_db_calls'],
+		'hooks' => $GLOBALS['__test_registered_hooks'],
+		'realms' => $GLOBALS['__test_registered_realms'],
+	];
+}
+$coverage = [];
+if (function_exists('xdebug_get_code_coverage')) {
+	$coverage = xdebug_get_code_coverage();
+} elseif (function_exists('pcov\collect')) {
+	$coverage = \pcov\collect();
+}
+header('Content-Type: application/json');
+print json_encode(['sapi' => PHP_SAPI, 'results' => $results, 'coverage' => array_intersect_key($coverage, [SOURCE => true])], JSON_THROW_ON_ERROR);
+PHP;
+	file_put_contents($router, str_replace(
+		['BOOTSTRAP', 'SOURCE'],
+		[var_export($root . '/tests/bootstrap-unit.php', true), var_export($root . '/setup.php', true)],
+		$script
+	));
+	$process = proc_open([
+		PHP_BINARY, '-d', 'xdebug.mode=coverage', '-d', 'pcov.enabled=1',
+		'-d', 'pcov.directory=' . $root, '-S', $address, $router,
+	], [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes);
+
+	try {
+		expect(is_resource($process))->toBeTrue();
+		fclose($pipes[0]);
+		$context = stream_context_create(['http' => ['timeout' => 1]]);
+		$body    = false;
+
+		for ($attempt = 0; $attempt < 100; $attempt++) {
+			set_error_handler(static fn () => true);
+
+			try {
+				$body = file_get_contents('http://' . $address . '/', false, $context);
+			} finally {
+				restore_error_handler();
+			}
+
+			if ($body !== false) {
+				break;
+			}
+			usleep(50000);
+		}
+		expect($body)->not->toBeFalse();
+		$response = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+		expect($response['sapi'])->toBe('cli-server');
+		expect($response['results'])->toHaveCount(3);
+
+		foreach ($response['results'] as $result) {
+			expect($result['result'])->toBeFalse();
+			expect($result['messages'])->toBe([[
+				'id'    => 'reportit_php_version',
+				'text'  => reportit_php_unsupported_message(80030),
+				'level' => MESSAGE_LEVEL_ERROR,
+			]]);
+			expect($result['db'])->toBeEmpty();
+			expect($result['hooks'])->toBeEmpty();
+			expect($result['realms'])->toBeEmpty();
+		}
+
+		$collector = \PHPUnit\Runner\CodeCoverage::instance();
+
+		if ($collector->isActive()) {
+			expect($response['coverage'])->not->toBeEmpty();
+			$collector->codeCoverage()->append(
+				\SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData::fromXdebugWithoutPathCoverage($response['coverage']),
+				'web PHP floor refusal'
+			);
+		}
+	} finally {
+		if (is_resource($process)) {
+			proc_terminate($process);
+			proc_close($process);
+		}
+		unlink($router);
+		unlink($log);
+	}
+});
