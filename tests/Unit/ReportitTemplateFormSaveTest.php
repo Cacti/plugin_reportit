@@ -15,44 +15,6 @@
  * the forms post, and check what is saved.
  */
 
-if (!function_exists('get_username')) {
-	function get_username($user_id) {
-		return 'admin';
-	}
-}
-
-if (!function_exists('input_validate_input_number')) {
-	function input_validate_input_number($value, $variable = '') {
-	}
-}
-
-if (!function_exists('isset_request_var')) {
-	function isset_request_var($variable) {
-		return isset($_POST[$variable]);
-	}
-}
-
-if (!function_exists('array_rekey')) {
-	/**
-	 * Keys rows by one column as Cacti core does, reading both columns.
-	 *
-	 * @param array  $array     The rows.
-	 * @param string $key       The column to key by.
-	 * @param mixed  $key_value The column to keep as the value.
-	 *
-	 * @return array The rekeyed rows.
-	 */
-	function array_rekey($array, $key, $key_value) {
-		$ret_array = [];
-
-		foreach ($array as $item) {
-			$ret_array[$item[$key]] = $item[$key_value];
-		}
-
-		return $ret_array;
-	}
-}
-
 beforeAll(function () {
 	$_SESSION['sess_user_id'] = 1;
 
@@ -151,6 +113,7 @@ it('saves a new report template from the fields its edit form posts', function (
 	$items = array_column(reportit_test_saved_rows('plugin_reportit_data_source_items'), 'data_source_name', 'id');
 
 	expect($items)->toBe(['0' => 'overall', '11' => 'traffic_in']);
+	expect(array_unique(array_column(reportit_test_saved_rows('plugin_reportit_data_source_items'), 'data_template_id')))->toBe(['7']);
 });
 
 it('saves a drop-down report variable from the fields its edit form posts', function () {
@@ -177,7 +140,7 @@ it('saves a drop-down report variable from the fields its edit form posts', func
 	expect($variables[0])->toMatchArray(['name' => 'Threshold', 'default_value' => '50', 'input_type' => '1', 'stepping' => '10']);
 });
 
-it('marks the default value field when the default is out of range', function () {
+it('refuses a variable whose default is out of range and marks its field', function () {
 	$_POST = [
 		'save_component_variable' => '1',
 		'id'                      => '5',
@@ -193,4 +156,5 @@ it('marks the default value field when the default is out of range', function ()
 	reportit_test_templates_form_save();
 
 	expect($_SESSION['sess_error_fields'])->toHaveKey('default_value');
+	expect(reportit_test_saved_rows('plugin_reportit_variables'))->toBe([]);
 });

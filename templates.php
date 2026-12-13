@@ -903,6 +903,7 @@ function form_save(): void {
 				$ds_alias                              = 'ds_alias__' . $ds_id;
 				$ds_items[$ds_id]['id']                = $ds_id;
 				$ds_items[$ds_id]['template_id']       = $template_data['id'];
+				$ds_items[$ds_id]['data_template_id']  = $template_data['data_template_id'];
 				$ds_items[$ds_id]['data_source_name']  = $ds_name;
 				$ds_items[$ds_id]['data_source_alias'] = trim($post[$ds_alias]);
 			}
@@ -954,6 +955,13 @@ function form_save(): void {
 					AND id IN ($unused_data_sources)",
 					[$template_data['id']]);
 			}
+
+			// the unique key includes data_template_id, which older saves left at
+			// 0; drop those rows so the items below replace them, not duplicate them
+			db_execute_prepared('DELETE FROM plugin_reportit_data_source_items
+				WHERE template_id = ?
+				AND data_template_id != ?',
+				[$template_data['id'], $template_data['data_template_id']]);
 
 			// save the data source items
 			foreach ($ds_items as $ds_item) {
