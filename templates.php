@@ -882,7 +882,7 @@ function form_save(): void {
 				WHERE local_data_id = 0
 				AND data_template_id = ?',
 				[$template_data['data_template_id']]),
-			'id', 'name'
+			'id', 'data_source_name'
 		);
 
 		$defined_data_sources[0] = 'overall';
@@ -988,14 +988,14 @@ function form_save(): void {
 
 		// Check defined variable
 		if ($post['max_value'] <= $post['min_value']) {
-			session_custom_error_message('maximum', __('Maximum has to be greater than minimum.', 'reportit'));
+			session_custom_error_message('max_value', __('Maximum has to be greater than minimum.', 'reportit'));
 		}
 
-		if (!($post['min_value'] <= $post['default_value'] && $post['default'] <= $post['maximum'])) {
-			session_custom_error_message('default', __('Default value is out of values range.', 'reportit'));
+		if (!($post['min_value'] <= $post['default_value'] && $post['default_value'] <= $post['max_value'])) {
+			session_custom_error_message('default_value', __('Default value is out of values range.', 'reportit'));
 		}
 
-		if ($post['type'] == 1) {
+		if ($post['input_type'] == 1) {
 			if (!($post['stepping'] > 0) ||
 			!($post['stepping'] <= ($post['max_value'] - $post['min_value']))) {
 				session_custom_error_message('stepping', 'Invalid step.');
