@@ -44,14 +44,14 @@ $fields_template_edit = [
 		'method'        => 'spacer',
 		'collapsible'   => 'true'
 	],
-	'template_name' => [
+	'name' => [
 		'friendly_name' => __('Name'),
 		'method'        => 'textbox',
 		'max_length'    => '100',
 		'description'   => __('The unique name given to this Report Template.', 'reportit'),
 		'value'         => '|arg1:name|'
 	],
-	'template_description' => [
+	'description' => [
 		'friendly_name' => __('Description', 'reportit'),
 		'method'        => 'textarea',
 		'max_length'    => '255',
@@ -60,7 +60,7 @@ $fields_template_edit = [
 		'description'   => __('A longer description of this Report Template.', 'reportit'),
 		'value'         => '|arg1:description|'
 	],
-	'template_version' => [
+	'version' => [
 		'friendly_name' => __('Version', 'reportit'),
 		'method'        => 'textbox',
 		'max_length'    => '100',
@@ -68,7 +68,7 @@ $fields_template_edit = [
 		'default'       => '1.0',
 		'value'         => '|arg1:version|'
 	],
-	'template_author' => [
+	'author' => [
 		'friendly_name' => __('Author', 'reportit'),
 		'method'        => 'textbox',
 		'max_length'    => '100',
@@ -76,19 +76,19 @@ $fields_template_edit = [
 		'default'       => get_username($_SESSION['sess_user_id']),
 		'value'         => '|arg1:author|'
 	],
-	'template_enabled' => [
+	'enabled' => [
 		'method'        => 'checkbox',
 		'friendly_name' => __('Publish', 'reportit'),
 		'description'   => __('Should this report template be published for users to access? For testing purposes of new templates or modifications you should uncheck this box.', 'reportit'),
 		'value'         => '|arg1:enabled|',
 	],
-	'template_locked' => [
+	'locked' => [
 		'friendly_name' => __('Locked', 'reportit'),
 		'method'        => 'checkbox',
 		'description'   => __('The status "locked" avoids any kind of modification to your report template as well as assigned measurands and variable definitions', 'reportit'),
 		'value'         => '|arg1:locked|',
 	],
-	'template_filter' => [
+	'pre_filter' => [
 		'friendly_name' => __('Additional Pre-filter', 'reportit'),
 		'method'        => 'textbox',
 		'max_length'    => '100',
@@ -96,7 +96,7 @@ $fields_template_edit = [
 		'value'         => '|arg1:pre_filter|',
 		'default'       => ''
 	],
-	'template_export_folder' => [
+	'export_folder' => [
 		'friendly_name' => __('Export Path', 'reportit'),
 		'description'   => __('Optional: The path to an folder for saving the exports.  If it does not exist ReportIt automatically tries to create it during the first scheduled calculation, else it will try to create a new subfolder within the main export folder using the template id.', 'reportit'),
 		'method'        => 'dirpath',

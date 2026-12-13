@@ -326,8 +326,51 @@ if (!function_exists('form_input_validate')) {
 }
 
 if (!function_exists('is_error_message')) {
+	/**
+	 * Reports a validation error as Cacti core does: when a field was marked.
+	 *
+	 * @return bool True when a field error is pending in the session.
+	 */
 	function is_error_message() {
-		return false;
+		return !empty($_SESSION['sess_error_fields']);
+	}
+}
+
+if (!function_exists('isset_request_var')) {
+	function isset_request_var($variable) {
+		return isset($_POST[$variable]) || isset($_GET[$variable]);
+	}
+}
+
+if (!function_exists('input_validate_input_number')) {
+	function input_validate_input_number($value, $variable = '') {
+	}
+}
+
+if (!function_exists('get_username')) {
+	function get_username($user_id) {
+		return 'admin';
+	}
+}
+
+if (!function_exists('array_rekey')) {
+	/**
+	 * Keys rows by one column as Cacti core does, reading both columns.
+	 *
+	 * @param array  $array     The rows.
+	 * @param string $key       The column to key by.
+	 * @param mixed  $key_value The column to keep as the value.
+	 *
+	 * @return array The rekeyed rows.
+	 */
+	function array_rekey($array, $key, $key_value) {
+		$ret_array = [];
+
+		foreach ($array as $item) {
+			$ret_array[$item[$key]] = $item[$key_value];
+		}
+
+		return $ret_array;
 	}
 }
 

@@ -52,6 +52,15 @@ jobs:
       php_versions: '["8.3", "8.4", "8.5", "8.6"]'
       install_core_dev: ${{ matrix.cacti == 'develop' }}
       coverage_threshold: ${{ matrix.cacti == 'develop' && 100 || 0 }}
+      # the page scripts run their request handling when included, so no unit
+      # process loads them, and the template form definitions are not in the
+      # phpunit.xml source list; the HTTP integration tests exercise them
+      coverage_unmeasured: |
+        include/global_forms.php
+        poller_reportit.php
+        reportit.php
+        templates.php
+        view.php
       e2e_prefix: REPORTIT
       core_dev_tools: lint php-cs-fixer
       plugin_checks: |

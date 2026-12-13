@@ -668,7 +668,11 @@ function form_save(): void {
 	switch($post['tab']) {
 		case 'presets':
 			input_validate_input_blacklist($post['id'], [0]);
-			input_validate_input_key($post['timezone'], $timezone, true);
+
+			if (isset($post['timezone'])) {
+				input_validate_input_key($post['timezone'], $timezone, true);
+			}
+
 			input_validate_input_key($post['start_time'], $shifttime);
 			input_validate_input_key($post['end_time'], $shifttime2);
 			input_validate_input_key($post['start_day'], $weekday);

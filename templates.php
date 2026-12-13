@@ -882,7 +882,7 @@ function form_save(): void {
 				WHERE local_data_id = 0
 				AND data_template_id = ?',
 				[$template_data['data_template_id']]),
-			'id', 'name'
+			'id', 'data_source_name'
 		);
 
 		$defined_data_sources[0] = 'overall';
@@ -903,6 +903,7 @@ function form_save(): void {
 				$ds_alias                              = 'ds_alias__' . $ds_id;
 				$ds_items[$ds_id]['id']                = $ds_id;
 				$ds_items[$ds_id]['template_id']       = $template_data['id'];
+				$ds_items[$ds_id]['data_template_id']  = $template_data['data_template_id'];
 				$ds_items[$ds_id]['data_source_name']  = $ds_name;
 				$ds_items[$ds_id]['data_source_alias'] = trim($post[$ds_alias]);
 			}
@@ -955,6 +956,13 @@ function form_save(): void {
 					[$template_data['id']]);
 			}
 
+			// the unique key includes data_template_id, which older saves left at
+			// 0; drop those rows so the items below replace them, not duplicate them
+			db_execute_prepared('DELETE FROM plugin_reportit_data_source_items
+				WHERE template_id = ?
+				AND data_template_id != ?',
+				[$template_data['id'], $template_data['data_template_id']]);
+
 			// save the data source items
 			foreach ($ds_items as $ds_item) {
 				sql_save($ds_item, 'plugin_reportit_data_source_items', ['id', 'template_id'], false);
@@ -988,14 +996,14 @@ function form_save(): void {
 
 		// Check defined variable
 		if ($post['max_value'] <= $post['min_value']) {
-			session_custom_error_message('maximum', __('Maximum has to be greater than minimum.', 'reportit'));
+			session_custom_error_message('max_value', __('Maximum has to be greater than minimum.', 'reportit'));
 		}
 
-		if (!($post['min_value'] <= $post['default_value'] && $post['default'] <= $post['maximum'])) {
-			session_custom_error_message('default', __('Default value is out of values range.', 'reportit'));
+		if (!($post['min_value'] <= $post['default_value'] && $post['default_value'] <= $post['max_value'])) {
+			session_custom_error_message('default_value', __('Default value is out of values range.', 'reportit'));
 		}
 
-		if ($post['type'] == 1) {
+		if ($post['input_type'] == 1) {
 			if (!($post['stepping'] > 0) ||
 			!($post['stepping'] <= ($post['max_value'] - $post['min_value']))) {
 				session_custom_error_message('stepping', 'Invalid step.');
