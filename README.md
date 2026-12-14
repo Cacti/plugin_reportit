@@ -79,12 +79,10 @@ Before you install "ReportIt", check the following requirements:
 * **This 4.0 source branch: Cacti 1.2.32 or later**, as declared in `INFO`,
   including Cacti 1.3.
 * **Published 1.1.4: Cacti 1.2.27 or later**, as declared in its release tag.
-* **This source branch: PHP 8.3 or later**, as required by
-  [composer.json](https://github.com/Cacti/plugin_reportit/blob/develop/composer.json).
-  The plugin's own code needs only PHP 8.1, which `INFO` declares and
-  `setup.php` enforces: it refuses to install, upgrade or enable the plugin on
-  an older PHP and logs why. Cacti's own extension and database requirements
-  also apply.
+* **This source branch: PHP 8.1 or later**, as declared in `INFO` and
+  enforced by `setup.php`: it refuses to install, upgrade or enable the plugin
+  on an older PHP and logs why. Cacti's own extension and database
+  requirements also apply.
 
 The following 0.x migration notes describe legacy versions, not a verified
 direct upgrade path to the 3.0 development branch. Back up the database and
