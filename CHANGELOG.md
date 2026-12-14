@@ -2,6 +2,8 @@
 
 --- develop ---
 
+* security: Remove the code that read and wrote report archives: its folder setting no longer exists, so the report graph link could look for an archive in the root folder of the file system. Archives written by earlier versions are left where they are
+* feature: Remove the bundled PclZip library, which only the report archives used
 * issue#189: Show a validation error when a dropdown variable has a blank or nonnumeric bound instead of failing during the step calculation
 * feature: Remove the unused plugin-local `composer.json`, whose `php >= 8.3` contradicted the PHP 8.1 minimum in `INFO`; CI installs its test tools into Cacti's own Composer tree, and the README now states the PHP requirement from `INFO`
 

@@ -121,13 +121,6 @@ $frequency = [
 	'yearly'    => __('Yearly', 'reportit')
 ];
 
-// Maximum number of files an archive can contain
-$archive[0] = 'off';
-
-for ($i = 1; $i <= 1000; $i++) {
-	$archive[$i] = $i;
-}
-
 // Tabs
 $tabs = [
 	'general' => __('General', 'reportit'),

@@ -960,13 +960,8 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 		WHERE id = ?',
 		[$now, $runtime, $s_date, $e_date, $ds_description, $rs_def, $sp_def, $report_id]);
 
-	// ----- Archive / Email -----
+	// ----- Email -----
 	if ($run_scheduled) {
-		// update the XML Archive
-		// if (read_config_option('reportit_archive') == 'on') {
-		//	update_xml_archive($report_id);
-		// }
-
 		// export report to custom format
 		// if (read_config_option('reportit_auto_export') == 'on'
 		//	&& $report_definitions['report']['autoexport'] != 'None'

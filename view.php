@@ -74,9 +74,8 @@ switch (get_request_var('action')) {
 }
 
 /**
- * Exports a single report's (live or archived) data table in the
- * requested format (CSV/XML/etc.), streaming it as a downloadable file
- * with the appropriate content type. Called from this script's main
+ * Exports a single report's data table in the requested format
+ * (CSV/XML/etc.), streaming it as a downloadable file with the appropriate content type. Called from this script's main
  * request-dispatch switch when action=actions.
  *
  * @return void
@@ -99,31 +98,16 @@ function export(): void {
 	}
 
 	// form the 'where' clause for our main sql query
-	$table = (get_request_var('archive') != -1) ? 'a' : 'c';
-
 	if (get_request_var('filter') != '') {
-		$sql_where = 'WHERE ' . $table . '.name_cache LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where = 'WHERE c.name_cache LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
 	} else {
 		$sql_where = '';
 	}
 
 	$sql_order = get_order_string();
 
-	$cache_id = '';
-
-	// get informations about the archive if it exists
-//	$archive = info_xml_archive(get_request_var('id'));
-
-	// load report archive and fill up report cache if requested
-//	if (get_request_var('archive') != -1) {
-//		cache_xml_file(get_request_var('id'), get_request_var('archive'));
-//		$cache_id = get_request_var('id') . '_' . get_request_var('archive');
-//	}
-
 	// load report data
-	$data = (get_request_var('archive') == -1)
-		? get_prepared_report_data(get_request_var('id'), 'export', $sql_where)
-		: get_prepared_archive_data($cache_id, 'export', $sql_where);
+	$data = get_prepared_report_data(get_request_var('id'), 'export', $sql_where);
 
 	if (!is_array($data)) {
 		$data = [];
@@ -412,8 +396,7 @@ function standard(): void {
 
 /**
  * Validates and stores the report-viewing filter/selection request
- * variables (report id, archive selection, rows, page, text filter,
- * sort) into the session, respecting the 'reportit_view_filter' setting
+ * variables (report id, rows, page, text filter, sort) into the session, respecting the 'reportit_view_filter' setting
  * for whether the report id filter persists across requests. Called
  * from show_report()/export() and other report-detail views before
  * querying report data.
@@ -463,11 +446,6 @@ function validate_report_vars(): string {
 			'pageset' => true,
 			'default' => '-1'
 		],
-		'archive' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
 		'info' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'default' => '-2'
@@ -499,8 +477,8 @@ function validate_report_vars(): string {
 }
 
 /**
- * Renders a single report's viewer page: resolves the requested report
- * (live or archived), gathers its measurand/data-source descriptions
+ * Renders a single report's viewer page: resolves the requested report,
+ * gathers its measurand/data-source descriptions
  * and summary, and dispatches to the appropriate display mode (table,
  * graph, or graph overview). Called from this script's main
  * request-dispatch switch when action=show_report.
@@ -531,15 +509,11 @@ function show_report(): void {
 	$sql_where       = '';
 	$subhead         = '';
 	$include_mea     = '';
-	$cache_id        = '';
-	$table           = '';
 	$measurands      = [];
 	$ds_description  = [];
 	$rs_description  = [];
 	$ov_description  = [];
 	$report_summary  = [];
-	/** @var array<int|string,string> $archive */
-	$archive         = [];
 	/** @var array<int|string,string> $report_ds_alias */
 	$report_ds_alias = [];
 
@@ -557,10 +531,8 @@ function show_report(): void {
 	// ====================================================
 
 	// form the 'where' clause for our main sql query
-	$table = (get_request_var('archive') != -1) ? 'a' : 'c';
-
 	if (get_request_var('filter') != '') {
-		$sql_where = 'WHERE ' . $table . '.name_cache LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where = 'WHERE c.name_cache LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
 	} else {
 		$sql_where = '';
 	}
@@ -574,37 +546,17 @@ function show_report(): void {
 
 	$sql_affix = $sql_where . $sql_order . $sql_limit;
 
-	// get informations about the archive if it exists
-//	$archive = info_xml_archive(get_request_var('id'));
-
-	// load report archive and fill up report cache if requested
-//	if (get_request_var('archive') != -1) {
-//		cache_xml_file(get_request_var('id'), get_request_var('archive'));
-//
-//		$cache_id = get_request_var('id') . '_' . get_request_var('archive');
-//	}
-
 	// load report data
-	if (get_request_var('archive') == -1) {
-		$data = get_prepared_report_data(get_request_var('id'), 'view', $sql_affix);
-	} else {
-		$data = get_prepared_archive_data($cache_id, 'view', $sql_affix);
-	}
+	$data = get_prepared_report_data(get_request_var('id'), 'view', $sql_affix);
 
 	if (!is_array($data)) {
 		$data = [];
 	}
 
 	// get total number of rows (data items)
-	if (get_request_var('archive') != -1) {
-		$source = 'plugin_reportit_tmp_' . get_request_var('id') . '_' . get_request_var('archive') . ' AS a
-			INNER JOIN data_template_data AS c
-			ON c.local_data_id = a.id';
-	} else {
-		$source = 'plugin_reportit_results_' . get_request_var('id') . ' AS a
-			INNER JOIN data_template_data AS c
-			ON c.local_data_id = a.id';
-	}
+	$source = 'plugin_reportit_results_' . get_request_var('id') . ' AS a
+		INNER JOIN data_template_data AS c
+		ON c.local_data_id = a.id';
 
 	$total_rows = db_fetch_cell("SELECT COUNT(a.id)
 		FROM $source
@@ -815,27 +767,6 @@ function show_report(): void {
 	?>
 							</select>
 						</td>
-						<?php if ($archive != false) {?>
-						<td><?php print __('Archive', 'reportit'); ?></td>
-						<td>
-							<select id='archive'>
-								<option value='-1'<?php if (get_request_var('archive') == '-1') {?> selected<?php }?>><?php print __('Current', 'reportit'); ?></option>
-								<?php
-	if (cacti_sizeof($archive)) {
-		foreach ($archive as $key => $value) {
-			print "<option value='" . $key . "'";
-
-			if (get_request_var('archive') == $key) {
-				print ' selected';
-			} print '>' . $value . '</option>';
-		}
-	}
-							?>
-							</select>
-						</td>
-						<?php } else { ?>
-						<input id='archive' type='hidden' value='-1'>
-						<?php } ?>
 					</tr>
 				</table>
 			</form>
@@ -848,7 +779,6 @@ function show_report(): void {
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&measurand='+$('#measurand').val();
 				strURL += '&data_source='+$('#data_source').val();
-				strURL += '&archive='+$('#archive').val();
 				strURL += '&graph_mode='+($('#graph_mode').is(':checked')?'on':'');
 				strURL += '&summary='+($('#summary').is(':checked')?'on':'');
 				strURL += '&subhead='+($('#subhead').is(':checked')?'on':'');
@@ -861,7 +791,7 @@ function show_report(): void {
 			}
 
 			$(function() {
-				$('#info, #rows, #measurand, #data_source, #archive, #graph_mode, #summary, #subhead').change(function() {
+				$('#info, #rows, #measurand, #data_source, #graph_mode, #summary, #subhead').change(function() {
 					applyFilter();
 				});
 
@@ -1021,7 +951,7 @@ function show_table_view(array $data, array $ds_description, $rs_description, $o
 			form_alternate_row();
 
 			print '<td>
-				<a class="linkEditMain" href="view.php?action=show_graph_overview&id=' . get_request_var('id') . '&rrd=' . $result['id'] . '&cache=' . get_request_var('archive') . '">' . filter_value($result['name_cache'], get_request_var('filter')) . '</a>';
+				<a class="linkEditMain" href="view.php?action=show_graph_overview&id=' . get_request_var('id') . '&rrd=' . $result['id'] . '">' . filter_value($result['name_cache'], get_request_var('filter')) . '</a>';
 
 			print '</td>';
 
@@ -1134,7 +1064,6 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 	$description      = '';
 	$limitation       = 10;
 	$report_id        = get_filter_request_var('id');
-	$archive_id       = get_filter_request_var('archive');
 
 	$report_ds_alias  = $data['report_ds_alias'];
 	$report_data      = $data['report_data'];
@@ -1165,20 +1094,14 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 					$suffix			      = " ORDER BY a.$var $order LIMIT 0, $limitation";
 
 					if ($mea[$measurand_id]['visible'] != '') {
-						if ($archive_id == -1) {
-							$data = db_fetch_assoc("SELECT a.$var, b.*, c.name_cache
-								FROM plugin_reportit_results_$report_id AS a
-								INNER JOIN plugin_reportit_data_items AS b
-								ON b.id = a.id
-								AND b.report_id = $report_id
-								INNER JOIN data_template_data AS c
-								ON c.local_data_id = a.id
-								$suffix");
-						} else {
-							$table = "plugin_reportit_tmp_{$report_id}_{$archive_id}";
-
-							$data = db_fetch_assoc("SELECT * FROM $table AS a $suffix");
-						}
+						$data = db_fetch_assoc("SELECT a.$var, b.*, c.name_cache
+							FROM plugin_reportit_results_$report_id AS a
+							INNER JOIN plugin_reportit_data_items AS b
+							ON b.id = a.id
+							AND b.report_id = $report_id
+							INNER JOIN data_template_data AS c
+							ON c.local_data_id = a.id
+							$suffix");
 
 						print "<tr class='tableHeader'>
 							<td colspan='2' class='textHeaderDark'>" . __esc('Metric: %s (%s)', $title, $mea[$measurand_id]['abbreviation'], 'reportit') . '</td>
@@ -1230,7 +1153,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 								print "<td title='$title'>$i</td>";
 
 								print "<td title='$title'>
-									<a class='linkEditMain' href='view.php?action=show_graph_overview&id=$report_id&rrd={$item['id']}&cache=$archive_id'>" . html_escape($item['name_cache']) . '</a>
+									<a class='linkEditMain' href='view.php?action=show_graph_overview&id=$report_id&rrd={$item['id']}'>" . html_escape($item['name_cache']) . '</a>
 								</td>';
 
 								print "<td title='$title' class='right'>";
@@ -1275,25 +1198,14 @@ function show_graph_overview(): void {
 	// ================= Input validation =================
 	input_validate_input_number(get_request_var('id'));
 	input_validate_input_number(get_request_var('rrd'));
-	input_validate_input_number(get_request_var('cache'));
 	// ====================================================
 
 	// ==================== checkpoint ====================
 	my_report((int) get_request_var('id'), true);
 	// ====================================================
 
-	// load report archive and fill up report cache if requested
-	$cache_id = '';
-
-	if (get_request_var('cache') != -1) {
-		cache_xml_file(get_request_var('id'), get_request_var('cache'));
-		$cache_id = get_request_var('id') . '_' . get_request_var('cache');
-	}
-
 	// load report data
-	$data = (get_request_var('cache') == -1)
-		? get_prepared_report_data(get_request_var('id'),'view')
-		: get_prepared_archive_data($cache_id, 'view');
+	$data = get_prepared_report_data(get_request_var('id'), 'view');
 
 	if (!is_array($data)) {
 		$data = [];
