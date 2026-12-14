@@ -25,14 +25,6 @@
 // ----- CONSTANTS FOR: runtime.php -----
 define('REPORTIT_NAN', sqrt(-1));
 
-if (!defined('REPORTIT_TMP_FD')) {
-	define('REPORTIT_TMP_FD', CACTI_PATH_BASE . '/plugins/reportit/tmp/');
-}
-
-if (!defined('REPORTIT_ARC_FD')) {
-	define('REPORTIT_ARC_FD', CACTI_PATH_BASE . '/plugins/reportit/archive/');
-}
-
 if (!defined('REPORTIT_EXP_FD')) {
 	define('REPORTIT_EXP_FD', CACTI_PATH_BASE . '/plugins/reportit/exports/');
 }

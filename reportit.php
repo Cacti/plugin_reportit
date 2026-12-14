@@ -1021,9 +1021,6 @@ function form_save(): void {
  *                                     by the presets tab.
  * @global array $frequency            Schedule frequency option list
  *                                     used by the presets tab.
- * @global mixed $archive               Reserved/declared for use by
- *                                     included tab-rendering code; not
- *                                     set directly here.
  * @global array $tabs                  The tab definitions rendered
  *                                     at the top of the page.
  * @global mixed $weekday               Reserved/declared for use by
@@ -1059,7 +1056,7 @@ function form_save(): void {
  *                                     tab.
  */
 function report_edit(): void {
-	global $templates, $timespans, $graph_timespans, $frequency, $archive, $tabs;
+	global $templates, $timespans, $graph_timespans, $frequency, $tabs;
 	global $weekday, $timezone, $shifttime, $shifttime2, $format;
 	global $form_array_admin, $form_array_presets, $form_array_general, $form_array_email;
 	global $rrdlist_actions, $link_array, $item_rows;
@@ -1700,10 +1697,6 @@ function report_edit(): void {
 				$('#frequency').prop('disabled', false);
 				$('#autorrdlist').prop('disabled', false);
 
-				if ($('#autoarchive').length) {
-					$('#autoarchive').prop('disabled', false);
-				}
-
 				if ($('#email').length) {
 					$('#email').prop('disabled', false);
 				}
@@ -1714,10 +1707,6 @@ function report_edit(): void {
 			} else {
 				$('#frequency').prop('disabled', true);
 				$('#autorrdlist').prop('disabled', true);
-
-				if ($('#autoarchive').length) {
-					$('#autoarchive').prop('disabled', true);
-				}
 
 				if ($('#email').length) {
 					$('#email').prop('disabled', true);

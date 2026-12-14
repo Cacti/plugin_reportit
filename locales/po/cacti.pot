@@ -2588,14 +2588,6 @@ msgid "Items"
 msgstr ""
 
 #: view.php
-msgid "Archive"
-msgstr ""
-
-#: view.php
-msgid "Current"
-msgstr ""
-
-#: view.php
 msgid "Title"
 msgstr ""
 

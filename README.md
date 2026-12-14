@@ -40,8 +40,8 @@ See [CHANGELOG.md](https://github.com/Cacti/plugin_reportit/blob/develop/CHANGEL
 Templates, data items, work schedules, time zones, SI-prefix formatting and
 scheduled reporting are provided by this branch. The list below also records
 legacy 1.x capabilities. Version 3.0 removes the earlier automatic archive/export
-workflow in favor of Cacti’s report log; existing legacy archive/export helpers
-do not establish that the old workflow is supported in 3.0. See the changelog
+workflow in favor of Cacti’s report log, and archives written by earlier versions
+cannot be opened in the report viewer. See the changelog
 and the tagged README for the published 1.1.4 package.
 
 ### Legacy feature list
@@ -148,11 +148,7 @@ The upgrade process will start automatically!  After it has finished you can
 enable ReportIt with a click on "enable".
 
 ReportIt does not require that your webserver has write access to any folder.
-But if the history function should be in use, you will have to ensure that the
-user, who executes the calculation of your scheduled reports via Crontab or
-another scheduler, will have write access to the folders called "tmp" and
-"archive".  Same has to be ensured for the export folder.  At least change to
-the Cacti Webinterface and check the settings under
+At least change to the Cacti Webinterface and check the settings under
 Console > Configuration > Settings > Reports.
 
 ## How to use

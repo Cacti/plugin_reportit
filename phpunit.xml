@@ -31,6 +31,8 @@
             <file>system/install.php</file>
             <file>system/upgrade.php</file>
             <file>lib/const_reports.php</file>
+            <file>lib/const_runtime.php</file>
+            <file>lib/const_view.php</file>
             <file>lib/funct_compat.php</file>
             <file>lib/funct_calculate.php</file>
             <file>lib/funct_export.php</file>

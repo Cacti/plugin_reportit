@@ -778,7 +778,7 @@ function reportit_define(string $constant, $value): void {
 /**
  * Defines this plugin's runtime constants: dynamically resolved realm
  * ids (viewer/owner/admin) based on the plugin's registered realms,
- * and its base/temp/archive/export filesystem paths. Called from
+ * and its base/export filesystem paths. Called from
  * reportit_config_arrays() on every page load.
  *
  * @return void
@@ -810,10 +810,6 @@ function reportit_define_constants(): void {
 	reportit_define('CACTI_BASE_PATH', CACTI_PATH_BASE);
 	reportit_define('CACTI_INCLUDE_PATH', CACTI_BASE_PATH . '/include/');
 
-	// path where PCLZIP will save temporary files
-	reportit_define('REPORTIT_TMP_FD', REPORTIT_BASE_PATH . '/tmp/');
-	// path where archives will be saved per default
-	reportit_define('REPORTIT_ARC_FD', REPORTIT_BASE_PATH . '/archive/');
 	// path where exports will be saved per default
 	reportit_define('REPORTIT_EXP_FD', REPORTIT_BASE_PATH . '/exports/');
 }
