@@ -140,6 +140,27 @@ it('saves a drop-down report variable from the fields its edit form posts', func
 	expect($variables[0])->toMatchArray(['name' => 'Threshold', 'default_value' => '50', 'input_type' => '1', 'stepping' => '10']);
 });
 
+it('rejects invalid dropdown bounds before calculating the step range', function (string $field, string $value) {
+	$_POST = [
+		'save_component_variable' => '1',
+		'id'                      => '5',
+		'template_id'             => '3',
+		'name'                    => 'Threshold',
+		'description'             => 'Upper limit',
+		'max_value'               => '100',
+		'min_value'               => '0',
+		'default_value'           => '50',
+		'input_type'              => '1',
+		'stepping'                => '5',
+	];
+	$_POST[$field] = $value;
+
+	reportit_test_templates_form_save();
+
+	expect($_SESSION['sess_error_fields'])->toHaveKey($field);
+	expect(reportit_test_saved_rows('plugin_reportit_variables'))->toBe([]);
+})->with([['max_value', ''], ['min_value', 'invalid']]);
+
 it('refuses a variable whose default is out of range and marks its field', function () {
 	$_POST = [
 		'save_component_variable' => '1',

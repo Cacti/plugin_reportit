@@ -321,6 +321,10 @@ if (!function_exists('get_filter_request_var')) {
 
 if (!function_exists('form_input_validate')) {
 	function form_input_validate($value, $name, $regex, $optional, $error) {
+		if ((!$optional && $value === '') || ($value !== '' && $regex !== '' && !preg_match('/' . $regex . '/', $value))) {
+			$_SESSION['sess_error_fields'][$name] = $name;
+		}
+
 		return $value;
 	}
 }
