@@ -994,19 +994,20 @@ function form_save(): void {
 		}
 		// ====================================================
 
-		// Check defined variable
-		if ($post['max_value'] <= $post['min_value']) {
-			session_custom_error_message('max_value', __('Maximum has to be greater than minimum.', 'reportit'));
-		}
+		if (!is_error_message()) {
+			if ($post['max_value'] <= $post['min_value']) {
+				session_custom_error_message('max_value', __('Maximum has to be greater than minimum.', 'reportit'));
+			}
 
-		if (!($post['min_value'] <= $post['default_value'] && $post['default_value'] <= $post['max_value'])) {
-			session_custom_error_message('default_value', __('Default value is out of values range.', 'reportit'));
-		}
+			if (!($post['min_value'] <= $post['default_value'] && $post['default_value'] <= $post['max_value'])) {
+				session_custom_error_message('default_value', __('Default value is out of values range.', 'reportit'));
+			}
 
-		if ($post['input_type'] == 1) {
-			if (!($post['stepping'] > 0) ||
-			!($post['stepping'] <= ($post['max_value'] - $post['min_value']))) {
-				session_custom_error_message('stepping', 'Invalid step.');
+			if ($post['input_type'] == 1) {
+				if (!($post['stepping'] > 0) ||
+				!($post['stepping'] <= ($post['max_value'] - $post['min_value']))) {
+					session_custom_error_message('stepping', 'Invalid step.');
+				}
 			}
 		}
 

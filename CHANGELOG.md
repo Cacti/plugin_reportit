@@ -1,5 +1,9 @@
 # ChangeLog
 
+--- Unreleased ---
+
+* issue#189: Show a validation error when a dropdown variable has a blank or nonnumeric bound instead of failing during the step calculation
+
 --- 4.0.1 ---
 
 * security#181: Check report ownership on every report action for users without ReportIt administration: the bulk action confirmation pages list only the user's own reports, the data item pages open only the items of the report being edited, the report graph link follows the report view permission, and only a report manager can change a report's owner
