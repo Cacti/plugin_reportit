@@ -1,5 +1,9 @@
 # ChangeLog
 
+--- develop ---
+
+* feature: Remove the unused plugin-local `composer.json`, whose `php >= 8.3` contradicted the PHP 8.1 minimum in `INFO`; CI installs its test tools into Cacti's own Composer tree, and the README now states the PHP requirement from `INFO`
+
 --- 4.0.1 ---
 
 * security#181: Check report ownership on every report action for users without ReportIt administration: the bulk action confirmation pages list only the user's own reports, the data item pages open only the items of the report being edited, the report graph link follows the report view permission, and only a report manager can change a report's owner
