@@ -27,11 +27,17 @@ beforeAll(function () {
 		expect($matches)->toHaveCount(1, 'show_graph_overview() not found in view.php');
 
 		// runs the function as read from this plugin's own page source, with the request of the test and keeping the redirect
-		eval(str_replace(
+		$file = tempnam(sys_get_temp_dir(), 'reportit');
+
+		file_put_contents($file, '<?php ' . str_replace(
 			['function show_graph_overview(', 'header(', 'get_request_var(', "\texit;"],
 			['function reportit_test_show_graph_overview(', 'reportit_test_keep_header(', 'reportit_test_request(', "\treturn;"],
 			$matches[0]
 		));
+
+		require $file;
+
+		unlink($file);
 
 		function reportit_test_request(string $name): string {
 			return $GLOBALS['__test_request'][$name] ?? '';
