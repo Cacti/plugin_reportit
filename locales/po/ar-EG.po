@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "الاعلانات"
 
 #: view.php
-msgid "Archive"
-msgstr "أرشيف"
-
-#: view.php
-msgid "Current"
-msgstr "بريدك الإلكتروني الحالي غير مسموح"
-
-#: view.php
 msgid "Title"
 msgstr "العنوان"
 
@@ -2654,3 +2646,9 @@ msgstr "الترتيب."
 #, php-format
 msgid "Results [%s]"
 msgstr "النتائج [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "أرشيف"
+
+#~ msgid "Current"
+#~ msgstr "بريدك الإلكتروني الحالي غير مسموح"
