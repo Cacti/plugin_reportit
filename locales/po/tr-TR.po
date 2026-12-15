@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "Öğeler"
 
 #: view.php
-msgid "Archive"
-msgstr "Arşiv"
-
-#: view.php
-msgid "Current"
-msgstr "Şimdiki"
-
-#: view.php
 msgid "Title"
 msgstr "Başlık"
 
@@ -2655,6 +2647,12 @@ msgstr "Sıra"
 #, php-format
 msgid "Results [%s]"
 msgstr "Sonuçlar [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Arşiv"
+
+#~ msgid "Current"
+#~ msgstr "Şimdiki"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "Herkese Açık Rapor Grafikleri"
