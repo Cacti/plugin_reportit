@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "返回每个DS的第一个有效测量值"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan-NaN数"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "返回每个DS存储的NaN数"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median-中位数"
 
@@ -891,14 +883,6 @@ msgstr "3D 饼图"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "蜘蛛"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - 模式"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "返回每个 DS 最常出现的值"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "重复的缩写"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "其他被测变量使用中期结果。"
 
@@ -2647,6 +2635,18 @@ msgstr "位置"
 #, php-format
 msgid "Results [%s]"
 msgstr "结果 [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan-NaN数"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "返回每个DS存储的NaN数"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - 模式"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "返回每个 DS 最常出现的值"
 
 #~ msgid "Archive"
 #~ msgstr "存档"
