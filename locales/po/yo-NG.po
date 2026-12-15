@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Àwọn Ohun"
 
 #: view.php
-msgid "Archive"
-msgstr "Àká Ìpamọ́"
-
-#: view.php
-msgid "Current"
-msgstr "Lọ́wọ́lọ́wọ́"
-
-#: view.php
 msgid "Title"
 msgstr "Àkọlé"
 
@@ -2654,3 +2646,9 @@ msgstr "Ipò."
 #, php-format
 msgid "Results [%s]"
 msgstr "Àwọn Èsì [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Àká Ìpamọ́"
+
+#~ msgid "Current"
+#~ msgstr "Lọ́wọ́lọ́wọ́"
