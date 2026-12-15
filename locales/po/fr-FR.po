@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "Eléments"
 
 #: view.php
-msgid "Archive"
-msgstr "Archiver"
-
-#: view.php
-msgid "Current"
-msgstr "Actuel"
-
-#: view.php
 msgid "Title"
 msgstr "Titre"
 
@@ -2655,6 +2647,12 @@ msgstr "Pos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Résultats [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Archiver"
+
+#~ msgid "Current"
+#~ msgstr "Actuel"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "Graphiques des rapports publics"
