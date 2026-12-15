@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "DS에 따라 첫 번째로 유효한 측정값을 반환합니다"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - NaN의 수"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "DS당 저장된 NaN의 수를 반환합니다"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - 중앙값"
 
@@ -891,14 +883,6 @@ msgstr "파이 차트 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "거미"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - 모드"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "DS당 가장 자주 나타나는 값을 반환합니다"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "중복된 약어"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "중간 결과는 다른 측정에 사용됩니다."
 
@@ -2647,6 +2635,18 @@ msgstr "위치."
 #, php-format
 msgid "Results [%s]"
 msgstr "결과 [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - NaN의 수"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "DS당 저장된 NaN의 수를 반환합니다"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - 모드"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "DS당 가장 자주 나타나는 값을 반환합니다"
 
 #~ msgid "Archive"
 #~ msgstr "아카이브"
