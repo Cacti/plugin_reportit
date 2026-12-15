@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Izinto"
 
 #: view.php
-msgid "Archive"
-msgstr "Faka Kungobo Yomlando"
-
-#: view.php
-msgid "Current"
-msgstr "Okwamanje"
-
-#: view.php
 msgid "Title"
 msgstr "Isihloko"
 
@@ -2654,3 +2646,9 @@ msgstr "Ind."
 #, php-format
 msgid "Results [%s]"
 msgstr "Imiphumela [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Faka Kungobo Yomlando"
+
+#~ msgid "Current"
+#~ msgstr "Okwamanje"
