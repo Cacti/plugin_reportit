@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "إرجاع القيمة المقاسة الأولى"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - عدد NaN"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "إرجاع عدد القيم"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - متوسط"
 
@@ -890,14 +882,6 @@ msgstr "مخطط دائري ثلاثي الأبعاد"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "ﺕﻮﺒﻜﻨﻌﻟﺍ"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - الوضع"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "إرجاع أقل قيمة لقائمة معاملات محددة"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "اختصار مكرر"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "يتم استخدام النتائج المؤقتة بواسطة مقاييس أخرى."
 
@@ -2646,6 +2634,18 @@ msgstr "الترتيب."
 #, php-format
 msgid "Results [%s]"
 msgstr "النتائج [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - عدد NaN"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "إرجاع عدد القيم"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - الوضع"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "إرجاع أقل قيمة لقائمة معاملات محددة"
 
 #~ msgid "Archive"
 #~ msgstr "أرشيف"
