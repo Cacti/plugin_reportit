@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Vipengele"
 
 #: view.php
-msgid "Archive"
-msgstr "Weka kwenye Kumbukumbu"
-
-#: view.php
-msgid "Current"
-msgstr "Ya Sasa"
-
-#: view.php
 msgid "Title"
 msgstr "Kichwa"
 
@@ -2654,3 +2646,9 @@ msgstr "Naf."
 #, php-format
 msgid "Results [%s]"
 msgstr "Matokeo [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Weka kwenye Kumbukumbu"
+
+#~ msgid "Current"
+#~ msgstr "Ya Sasa"
