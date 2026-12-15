@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Items"
 
 #: view.php
-msgid "Archive"
-msgstr "Argiveer"
-
-#: view.php
-msgid "Current"
-msgstr "Huidige"
-
-#: view.php
 msgid "Title"
 msgstr "Titel"
 
@@ -2654,3 +2646,9 @@ msgstr "Pos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Resultate [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Argiveer"
+
+#~ msgid "Current"
+#~ msgstr "Huidige"
