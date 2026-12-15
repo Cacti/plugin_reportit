@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "Sản phẩm"
 
 #: view.php
-msgid "Archive"
-msgstr "Lưu trữ"
-
-#: view.php
-msgid "Current"
-msgstr "Hiện hành"
-
-#: view.php
 msgid "Title"
 msgstr "Tiêu đề"
 
@@ -2655,6 +2647,12 @@ msgstr "Vị trí"
 #, php-format
 msgid "Results [%s]"
 msgstr "Kết quả [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Lưu trữ"
+
+#~ msgid "Current"
+#~ msgstr "Hiện hành"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "Biểu đồ báo cáo công khai"
