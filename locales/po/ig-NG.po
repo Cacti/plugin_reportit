@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Na-eweghachi uru izizi ziri ezi a tụrụ maka DS nke ọ bụla"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Ọnụọgụgụ NaN"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Na-eweghachi ọnụọgụ NaNs echekwara maka DS nke ọ bụla"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Uru Etiti"
 
@@ -890,14 +882,6 @@ msgstr "Chaatị paị 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Ududo"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Uru Kachasị Pụta"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Na-eweghachi uru nke na-apụta ugboro ugboro maka DS nke ọ bụla"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "Ndebiri okwu oyiri"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Ihe ndị ọzọ a na-atụ na-eji nsonaazụ nwa oge."
 
@@ -2646,6 +2634,18 @@ msgstr "Ọnọ."
 #, php-format
 msgid "Results [%s]"
 msgstr "Nsonaazụ [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Ọnụọgụgụ NaN"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Na-eweghachi ọnụọgụ NaNs echekwara maka DS nke ọ bụla"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Uru Kachasị Pụta"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Na-eweghachi uru nke na-apụta ugboro ugboro maka DS nke ọ bụla"
 
 #~ msgid "Archive"
 #~ msgstr "Chekwaa n'Ebe Nchekwa"
