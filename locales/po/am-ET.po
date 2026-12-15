@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "ንጥሎች"
 
 #: view.php
-msgid "Archive"
-msgstr "ማህደር"
-
-#: view.php
-msgid "Current"
-msgstr "የአሁኑ"
-
-#: view.php
 msgid "Title"
 msgstr "ርዕስ"
 
@@ -2654,3 +2646,9 @@ msgstr "ቦታ"
 #, php-format
 msgid "Results [%s]"
 msgstr "ውጤቶች [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "ማህደር"
+
+#~ msgid "Current"
+#~ msgstr "የአሁኑ"
