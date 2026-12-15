@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Gee die eerste geldige gemete waarde per DS terug"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Aantal NaN-waardes"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Gee die aantal NaN-waardes wat per DS gestoor is terug"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Mediaan"
 
@@ -890,14 +882,6 @@ msgstr "3D-sirkeldiagram"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Spinnekop"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Modus"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Gee die waarde terug wat die meeste per DS voorkom"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "Duplikaat-afkorting"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Tussentydse resultate word deur ander meetgroothede gebruik."
 
@@ -2646,6 +2634,18 @@ msgstr "Pos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Resultate [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Aantal NaN-waardes"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Gee die aantal NaN-waardes wat per DS gestoor is terug"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Modus"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Gee die waarde terug wat die meeste per DS voorkom"
 
 #~ msgid "Archive"
 #~ msgstr "Argiveer"
