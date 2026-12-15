@@ -216,13 +216,6 @@ $measurand_ops_and_opds = [
 			'syntax'      => '<i>float</i> f_1st',
 			'examples'    => 'f_1st*2*(5.5-1.5)'
 		],
-		'f_nan' => [
-			'title'       => __('f_nan - Number of NaNs', 'reportit'),
-			'description' => __('Returns the number of NaNs stored per DS', 'reportit'),
-			'params'      => __('none', 'reportit'),
-			'syntax'      => '<i>int</i> f_nan',
-			'examples'    => 'f_num+f_nan'
-		],
 		'f_median'  => [
 			'title'       => __('f_median - Median', 'reportit'),
 			'description' => __('Returns that value that separates the higher half from the lower half per DS', 'reportit'),

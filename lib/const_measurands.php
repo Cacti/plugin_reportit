@@ -79,26 +79,12 @@ $calc_functions = [
 		'syntax'      => '<i>float</i> f_1st',
 		'examples'    => 'f_1st*2*(5.5-1.5)'
 	],
-	'f_nan' => [
-		'title'       => __('f_nan - Number of NaNs', 'reportit'),
-		'description' => __('Returns the number of NaNs stored per DS', 'reportit'),
-		'params'      => __('none', 'reportit'),
-		'syntax'      => '<i>int</i> f_nan',
-		'examples'    => 'f_num+f_nan'
-	],
 	'f_median' => [
 		'title'       => __('f_median - Median', 'reportit'),
 		'description' => __('Returns that value that separates the higher half from the lower half per DS', 'reportit'),
 		'params'      => __('none', 'reportit'),
 		'syntax'      => '<i>float</i> f_median',
 		'examples'    => 'f_median'
-	],
-	'f_mode' => [
-		'title'       => __('f_mode - Mode', 'reportit'),
-		'description' => __('Returns the value that appears most often per DS', 'reportit'),
-		'params'      => __('none', 'reportit'),
-		'syntax'      => '<i>float</i> f_mode',
-		'examples'    => 'f_mode'
 	],
 	'f_range' => [
 		'title'       => __('f_range - Range', 'reportit'),
@@ -123,7 +109,8 @@ $calc_functions = [
 	],
 ];
 
-$calc_fct_names = array_keys($calc_functions);
+// f_nan and f_mode were offered but never calculated; a stored formula can still name them
+$calc_fct_names = array_merge(array_keys($calc_functions), ['f_nan', 'f_mode']);
 
 $calc_functions_aliases = [
 	'f_int' => [

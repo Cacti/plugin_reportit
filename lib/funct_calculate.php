@@ -274,7 +274,7 @@ function f_iqr(&$array, &$f_cache): float {
  */
 // returns the variance
 function f_var(&$array, &$f_cache): float {
-	if ($f_cache['f_var'] === false) {
+	if (($f_cache['f_var'] ?? false) === false) {
 		if (empty($array)) {
 			$f_cache['f_var'] = REPORTIT_NAN;
 		} else {
@@ -283,9 +283,10 @@ function f_var(&$array, &$f_cache): float {
 			$numerator = 0;
 
 			foreach ($array as $value) {
-				$numerator += sqrt($value - $avg);
+				$numerator += pow($value - $avg, 2);
 			}
-			$f_cache['f_sd'] = $numerator / $num;
+
+			$f_cache['f_var'] = $numerator / $num;
 		}
 	}
 
@@ -348,7 +349,7 @@ function f_xth(&$array, &$p_cache, $value): float {
 
 	sort($array);
 
-	$x                = intval(count($array) * ($value / 100));
+	$x                = min(intval(count($array) * ($value / 100)), count($array) - 1);
 	$p_cache['f_xth'] = $array[$x];
 
 	return $p_cache['f_xth'];
@@ -797,7 +798,7 @@ function f_uq(&$array, &$p_cache) {
  *
  * @param mixed $value The variable.
  *
- * @return string The number, or NAN.
+ * @return string The number, in brackets if it is negative, or NAN.
  */
 function reportit_formula_value($value): string {
 	if (!is_numeric($value)) {
@@ -812,10 +813,11 @@ function reportit_formula_value($value): string {
 	}
 
 	if (is_float($number) && is_infinite($number)) {
-		return $number > 0 ? 'INF' : '-INF';
+		return $number > 0 ? 'INF' : '(-INF)';
 	}
 
-	return (string) $number;
+	// in brackets, as two signs in a row are not a formula
+	return $number < 0 ? '(' . $number . ')' : (string) $number;
 }
 
 // compare function
@@ -887,7 +889,7 @@ function f_isNaN(&$array, &$p_cache) {
 /**
  * Shutdown-function safety net that logs the last-attempted calculation
  * formula if the script terminated abnormally (e.g. a fatal error
- * inside an eval() call in f_cmp()/calculate()), aiding diagnosis of
+ * inside the eval() call in reportit_evaluate_formula()), aiding diagnosis of
  * bad measurand formulas. Registered once (via calculate()) as a PHP
  * shutdown function.
  *
@@ -902,6 +904,94 @@ function calculate_handler(): void {
 	if (!empty($calculate_last_formula)) {
 		cacti_log('ERROR: Bad Formula: ' . $calculate_last_formula, false, 'REPORTIT');
 	}
+}
+
+/**
+ * Calculates a finished formula, in which every name has been replaced.
+ *
+ * The text is checked here on its own, whatever was checked before: it may
+ * hold numbers, operators, brackets, commas and the functions listed here,
+ * and nothing else. A formula that is refused or cannot be calculated
+ * has no result. Two equal signs in a row are refused as well: PHP
+ * reads them as an increment or decrement and stops before anything can be
+ * caught.
+ *
+ * @param string $formula The finished formula.
+ * @param mixed  $array   Reference, the measured values of the data source.
+ * @param mixed  $f_cache Reference, the results of the functions without parameters.
+ * @param mixed  $p_cache Reference, the results of the functions with parameters.
+ * @param string $error   Reference, set to the reason when the formula was
+ *                        refused or could not be calculated.
+ *
+ * @return mixed The result, or REPORTIT_NAN.
+ *
+ * @global string $calculate_last_formula The formula being calculated, for
+ *                                       calculate_handler() to report on
+ *                                       fatal errors.
+ */
+function reportit_evaluate_formula(string $formula, &$array, &$f_cache, &$p_cache, string &$error = '') {
+	global $calculate_last_formula;
+
+	$plain      = 'f_(?:num|sum|avg|max|min|1st|last|grd|median|range|iqr|sd)';
+	$parameters = 'f_(?:xth|dot|sot|int|floor|ceil|rnd|round|high|low|if|isNaN|eq|uq|gt|lt|ge|le)';
+
+	// give each function the measured values and its cache
+	$code = (string) preg_replace(
+		['/(?<![\w$])(' . $plain . ')(?!\w)/', '/(?<![\w$])(' . $parameters . ')\(/'],
+		['$1(\$array, \$f_cache)', '$1(\$array, \$p_cache, '],
+		$formula
+	);
+
+	$number  = '(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?(?![\w(])';
+	$value   = '(?:NAN|INF|NULL)(?![\w(])';
+	$call    = $plain . '\(\$array, \$f_cache\)|' . $parameters . '\(\$array, \$p_cache, ';
+	$allowed = '(?:(?<!\w)(?:' . $number . '|' . $value . '|' . $call . ')|\+(?!\+)|-(?!-)|[*,(]|\)(?!\()|\/(?![\/*]))';
+
+	if (!preg_match('/^' . $allowed . '++$/D', $code)) {
+		$error = 'the formula holds more than numbers, operators and functions';
+
+		return REPORTIT_NAN;
+	}
+
+	$result                 = REPORTIT_NAN;
+	$calculate_last_formula = $formula;
+
+	try {
+		eval("\$result = $code;");
+	} catch (Throwable $e) {
+		$error = $e instanceof DivisionByZeroError ? 'division by zero' : 'the formula cannot be calculated';
+	}
+
+	$calculate_last_formula = '';
+
+	return $result;
+}
+
+/**
+ * Finds the value of a name used in a formula.
+ *
+ * @param string $name      The name.
+ * @param string $ds_name   The data source the formula is calculated for.
+ * @param array  $variables The variables, maxValue and maxRRDValue per data source.
+ * @param array  $results   The results so far, by metric and by metric and data source.
+ *
+ * @return string The value as text, or the name of a function as it is.
+ */
+function reportit_formula_name(string $name, string $ds_name, array $variables, array $results): string {
+	if ($name === 'maxValue' || $name === 'maxRRDValue') {
+		return reportit_formula_value($variables[$name . ':' . $ds_name] ?? null);
+	}
+
+	if (array_key_exists($name, $variables)) {
+		return reportit_formula_value($variables[$name]);
+	}
+
+	if (array_key_exists($name, $results)) {
+		return $results[$name] === 'NULL' ? 'NULL' : reportit_formula_value($results[$name]);
+	}
+
+	// a metric without a result yet, or a function
+	return strpos($name, 'f_') === 0 && strpos($name, ':') === false ? $name : 'NAN';
 }
 
 // ----- Main function for calculating -----
@@ -936,22 +1026,19 @@ global $calculate_handler_set, $calculate_last_formula;
  *                         parameters' cache state.
  * @param array $ds_cache  Reference, the initial 'spanned metrics'
  *                         cache state.
+ * @param array $failed    Reference, extended by the reason why a metric has
+ *                         no result, by measurand id. A metric that uses a
+ *                         failed one has no result either.
  *
- * @return array|string The computed results keyed by data-source/RRA and
- *                      measurand id, or the string 'NULL' when a query value is NaN.
+ * @return array The computed results keyed by data-source/RRA and measurand
+ *               id, each a number or the string 'NULL'.
  *
  * @global bool   $calculate_handler_set    Whether the shutdown error
  *                                         handler has already been
  *                                         registered, to avoid
  *                                         double-registration.
- * @global string $calculate_last_formula   Updated with the formula
- *                                         currently being evaluated,
- *                                         for calculate_handler() to
- *                                         report on fatal errors.
  */
-function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_cache, &$dp_cache, &$ds_cache): array|string {
-	$results = [];
-
+function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_cache, &$dp_cache, &$ds_cache, array &$failed = []): array {
 	$f_cache = $df_cache;	// Functions
 	$m_cache = $dm_cache;	// Metrics
 	$r_cache = $dr_cache;	// Interim results
@@ -970,10 +1057,37 @@ function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_c
 		$cache[$key] = 	[$f_cache, $m_cache, $p_cache];
 	}
 
+	// The names a formula can use
+	$names = array_fill_keys($specific_variables, true);
+
+	foreach ([$variables, $m_cache, $r_cache] as $values) {
+		$names += array_fill_keys(array_keys($values), true);
+	}
+
+	foreach ([$f_cache, $p_cache] as $functions) {
+		foreach ($functions as $values) {
+			$names += array_fill_keys(array_keys($values), true);
+		}
+	}
+
+	foreach (array_keys($m_cache) as $k) {
+		foreach ($ds_namv as $ds_name) {
+			$names[$k . ':' . $ds_name] = true;
+		}
+	}
+
+	// The results so far: by metric for each data source, and for all of them
+	$results = array_fill_keys(array_keys($ds_namv), []);
+	$shared  = array_filter($r_cache, fn ($value) => $value !== false);
+
+	// The names without a result because their calculation failed, kept the same way
+	$no_results = array_fill_keys(array_keys($ds_namv), []);
+	$no_shared  = [];
+
 	// Use reportit's error handler.
 	set_error_handler('last_error');
 
-	global $calculate_handler_set, $calculate_last_formula;
+	global $calculate_handler_set;
 
 	if (!$calculate_handler_set) {
 		register_shutdown_function('calculate_handler');
@@ -986,92 +1100,63 @@ function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_c
 
 		// we need the correct rra index to choose the right data
 		$rra_index = $params['rra_indexes'][$k];
+		$formula   = str_replace([' ', "\r\n", "\n"], '', (string) $m);
+		$tokens    = reportit_read_formula($formula, $names);
 
 		foreach ($ds_namv as $i => $ds_name) {
 			debug($cache, 'Main Cache Status: f,m,p');
 
-			// Debug
-			$debug = [];
-
-			// Formula
-			$formula = str_replace([' ', "\r\n", "\n"], '', (string) $m);
-			$debug[] = $formula;
-
-			// transform RRA specific variables (maxValue, maxRRDValue) used in that formula
-			foreach ($specific_variables as $specific_variable) {
-				$formula = str_replace($specific_variable, $specific_variable . ':' . $ds_name, $formula);
-			}
-
-			$debug[] = $formula;
-
-			// Replace our variables
-			foreach ($variables as $key => $value) {
-				$formula = str_replace($key, reportit_formula_value($value), $formula);
-			}
-
-			$debug[] = $formula;
-
-			// Replace measurands (spanned)
-			foreach ($s_cache as $key => $value) {
-				$pattern = '/(^|[+|\-|*|\/|\(|\)|,| ])' . $key . '([+|\-|*|\/|\(|\)|,| ]|$)/';
-				$formula = (string) preg_replace($pattern, "\${1}$value\${2}", $formula);
-			}
-
-			$debug[] = $formula;
-
-			// Replace interim results first:
-			foreach ($r_cache as $key => $value) {
-				if ($value !== false) {
-					$formula = str_replace($key, $value, $formula);
-				}
-			}
-
-			$debug[] = $formula;
-
-			// Replace measurands with an existing result if we have one
-			foreach ($cache[$i][1] as $key => $value) {
-				$pattern = '/(^|[+|\-|*|\/|\(|\)|,| ])' . $key . '([+|\-|*|\/|\(|\)|,| ]|$)/';
-				$formula = (string) preg_replace($pattern, "\${1}$value\${2}", $formula);
-			}
-
-			$debug[] = $formula;
-
-			// Replace formula calls
-			foreach ($cache[$i][0][$rra_index] as $key => $value) {
-				if ($value === false) {
-					$formula = str_replace($key, $key . '($data[$rra_index][$i], $cache[$i][0][$rra_index])', $formula);
-				} else {
-					$formula = str_replace($key, $value, $formula);
-				}
-			}
-
-			$debug[] = $formula;
-
-			// Replace formula calls with parameters
-			foreach ($cache[$i][2][$rra_index] as $key => $value) {
-				$formula = str_replace($key, $key . '( $data[$rra_index][$i], $cache[$i][2][$rra_index]||', $formula);
-				$formula = str_replace('||(', ', ', $formula);
-			}
-
-			$debug[] = $formula;
-
 			// calculate
-			$result    = false;
-			$completed = false;
+			$result = false;
+			$error  = $tokens === false ? 'the formula holds an unknown name' : '';
 
-			debug($debug, 'Interpretation');
+			// the first name in the formula that has no result
+			foreach ($tokens === false ? [] : $tokens as [$kind, $name]) {
+				if ($kind == 'name' && !array_key_exists($name, $variables) && isset(($no_shared + $no_results[$i])[$name])) {
+					$error = 'it uses ' . $name . ', which has no result';
 
-			if (stripos($formula, '|query_NAN|') !== false) {
-				return 'NULL';
+					break;
+				}
 			}
 
-			$calculate_last_formula = $formula;
-			eval("\$result = $formula;");
-			$calculate_last_formula = '';
+			if ($error == '') {
+				$known = $shared + $results[$i];
+				$text  = '';
+
+				foreach ($tokens as [$kind, $name]) {
+					if ($kind == 'name') {
+						$name = reportit_formula_name((string) $name, (string) $ds_name, $variables, $known);
+
+						// insert a function without parameters that has a result already
+						if (($cache[$i][0][$rra_index][$name] ?? false) !== false) {
+							$name = reportit_formula_value($cache[$i][0][$rra_index][$name]);
+						}
+					}
+
+					$text .= $name;
+				}
+
+				$debug = [$formula, $text];
+
+				debug($debug, 'Interpretation');
+
+				$result = reportit_evaluate_formula($text, $data[$rra_index][$i], $cache[$i][0][$rra_index], $cache[$i][2][$rra_index], $error);
+			}
+
+			if ($error != '') {
+				$failed[$k] = $failed[$k] ?? $error;
+
+				if (!array_key_exists($k, $s_cache)) {
+					$no_results[$i][$k]             = true;
+					$no_shared[$k . ':' . $ds_name] = true;
+				} else {
+					$no_shared[$k] = true;
+				}
+			}
 
 			/** @var mixed $result */
 
-			if ($result === false || is_nan($result) || is_null($result)) {
+			if ($result === false || is_null($result) || is_nan($result)) {
 				$result = 'NULL';
 			}
 
@@ -1084,6 +1169,7 @@ function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_c
 			// and jump to the next measurand
 			if (array_key_exists($k, $s_cache)) {
 				$s_cache[$k] = $result;
+				$shared[$k]  = $result;
 
 				for ($i = 0; $i < $n_rra; $i++) {
 					unset($cache[$i][1][$k]);
@@ -1094,9 +1180,11 @@ function calculate(&$data, &$params, &$variables, &$df_cache, &$dm_cache, &$dr_c
 				// Update r_cache with the result of our measurand
 				$name           = $k . ':' . $params['rras'][$i];
 				$r_cache[$name] = $result;
+				$shared[$name]  = $result;
 
 				// Update main cache with the result of our measurand
 				$cache[$i][1][$k] = $result;
+				$results[$i][$k]  = $result;
 			}
 		}
 	}

@@ -473,7 +473,9 @@ function rp_get_timespan(string $preset_timespan, $present, bool $enable_tmz = f
  * reasonable, rounded to the requested precision. Called when
  * rendering measurand values in report table/graph views.
  *
- * @param float  $value          The value to format.
+ * @param mixed  $value          The value to format. Anything that is not a
+ *                               number, such as an empty result, is shown
+ *                               as 'NA'.
  * @param string $prefixes       Which prefix table to use ('decimal',
  *                               'binary', or 'IEC').
  * @param mixed  $data_type      The measurand's data type, affecting
@@ -494,8 +496,18 @@ function rp_get_timespan(string $preset_timespan, $present, bool $enable_tmz = f
  * @global array $IEC       Cached IEC prefix label table, initialized
  *                         once and reused across calls.
  */
-function get_unit(float $value, string $prefixes, $data_type, int $data_precision): int|float|string {
+function get_unit($value, string $prefixes, $data_type, int $data_precision): int|float|string {
 	global $threshold, $binary, $decimal, $IEC;
+
+	if (!is_numeric($value)) {
+		return 'NA';
+	}
+
+	$value = (float) $value;
+
+	if ($value == 0) {
+		return 0;
+	}
 
 	if (!$threshold) {
 		$threshold 	 = 0.5;
@@ -536,20 +548,8 @@ function get_unit(float $value, string $prefixes, $data_type, int $data_precisio
 		$data_precision = '';
 	}
 
-	if ($value === 0) {
-		return 0;
-	}
-
-	if ($value == null) {
-		return 'NA';
-	}
-
 	if ($prefixes == 0) {
 		return sprintf('%' . $data_precision . $data_type, $value);
-	}
-
-	if ($prefixes == 0 || $value == 0) {
-		return $value;
 	}
 
 	if ($prefixes == 1) {
@@ -1120,6 +1120,20 @@ function clean_for_sql(string &$str): void {
 }
 
 /**
+ * Sums up the results of a metric over the data items that have one.
+ *
+ * @param callable $function The function that takes the list of results.
+ * @param array    $values   The results, null where there is none.
+ *
+ * @return mixed What the function returns, or null without any result.
+ */
+function reportit_summarize(callable $function, array $values) {
+	$values = array_filter($values, 'is_numeric');
+
+	return cacti_sizeof($values) ? $function($values) : null;
+}
+
+/**
  * Computes the arithmetic mean of an array of numbers. Called wherever
  * a simple average calculation is needed outside the formula
  * calculation engine.
@@ -1223,18 +1237,18 @@ function transform_htmlspecialchars(&$data): void {
 				foreach ($value_1 as $key_2 => $value_2) {
 					if (is_array($value_2)) {
 						foreach ($value_2 as $key_3 => $value_3) {
-							$value_2[$key_3] = htmlspecialchars($value_3);
+							$value_2[$key_3] = htmlspecialchars((string) $value_3);
 						}
 
 						$value_1[$key_2] = $value_2;
 					} else {
-						$value_1[$key_2] = htmlspecialchars($value_2);
+						$value_1[$key_2] = htmlspecialchars((string) $value_2);
 					}
 				}
 
 				$data[$key_1] = $value_1;
 			} else {
-				$data[$key_1] = htmlspecialchars($value_1);
+				$data[$key_1] = htmlspecialchars((string) $value_1);
 			}
 		}
 	}
@@ -1662,7 +1676,7 @@ function import_template($report_template, int $data_template_id): array {
 	}
 
 	// formulas are run with eval(), so one the metric form would refuse is not imported
-	$invalid = reportit_invalid_formulas((int) $template_id);
+	$invalid = reportit_invalid_formulas((int) $template_id, true);
 
 	if (cacti_sizeof($invalid)) {
 		foreach (['plugin_reportit_measurands', 'plugin_reportit_variables', 'plugin_reportit_data_source_items'] as $table) {

@@ -250,7 +250,7 @@ function export_to_CSV(&$data): string {
 
 					$var   = ($datasource != 'overall') ? $datasource . '__' . $id : 'spanned__' . $id;
 
-					$value = ($result[$var] == null) ? 'NA' : str_replace('.', $d_sep, (string) get_unit($result[$var], $rounding, $data_type, $data_precision));
+					$value = str_replace('.', $d_sep, (string) get_unit($result[$var], $rounding, $data_type, $data_precision));
 
 					print '"' . $value . '"' . $c_sep;
 				}
@@ -397,7 +397,7 @@ function export_to_XML(&$data): string {
 					$data_type      = $mea[$id]['data_type'];
 					$data_precision = $mea[$id]['data_precision'];
 
-					$value  = ($value == null) ? 'NA' : get_unit($value, $rounding, $data_type, $data_precision);
+					$value  = get_unit($value, $rounding, $data_type, $data_precision);
 					print "<$abbr measurand=\"{$mea[$id]['abbreviation']}\" unit=\"{$mea[$id]['unit']}\">$eol";
 					print "$value";
 					print "</$abbr >$eol";
@@ -559,7 +559,7 @@ function export_to_JSON(&$data): string {
 					$data_type      = $mea[$id]['data_type'];
 					$data_precision = $mea[$id]['data_precision'];
 
-					$value  = ($value == null) ? 'NA' : get_unit($value, $rounding, $data_type, $data_precision);
+					$value  = get_unit($value, $rounding, $data_type, $data_precision);
 
 					$json_data['data_items']['item'][$i]['results'][$datasource][$abbr]['measurand'] = $mea[$id]['abbreviation'];
 					$json_data['data_items']['item'][$i]['results'][$datasource][$abbr]['unit']      = $mea[$id]['unit'];
@@ -836,7 +836,7 @@ function new_worksheet(array &$data, string &$styles): string {
 					$data_precision = $report_measurands[$id]['data_precision'];
 
 					$value = $result[$var];
-					$value = ($value == null) ? 'NA' : get_unit($value, $rounding, $data_type, $data_precision);
+					$value = get_unit($value, $rounding, $data_type, $data_precision);
 					print sml_cell($value);
 				}
 			}
