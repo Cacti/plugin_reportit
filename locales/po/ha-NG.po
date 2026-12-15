@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Yana mayar da ƙimar da aka auna ta farko mai inganci a kowane DS"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Yawan NaNs"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Yana mayar da adadin NaN da aka adana a kowane DS"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Matsakaici"
 
@@ -890,14 +882,6 @@ msgstr "Zanen da'ira 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Gizo-gizo"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Mafi Yawan Bayyana"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Yana mayar da ƙimar da ke bayyana sau da yawa a kowane DS"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "Taƙaitaccen suna ya maimaita"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Sauran abubuwan aunawa suna amfani da sakamakon wucin gadi."
 
@@ -2646,6 +2634,18 @@ msgstr "Mats."
 #, php-format
 msgid "Results [%s]"
 msgstr "Sakamako [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Yawan NaNs"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Yana mayar da adadin NaN da aka adana a kowane DS"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Mafi Yawan Bayyana"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Yana mayar da ƙimar da ke bayyana sau da yawa a kowane DS"
 
 #~ msgid "Archive"
 #~ msgstr "Taskace"
