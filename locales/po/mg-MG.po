@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Singa"
 
 #: view.php
-msgid "Archive"
-msgstr "Arisiva"
-
-#: view.php
-msgid "Current"
-msgstr "Ankehitriny"
-
-#: view.php
 msgid "Title"
 msgstr "Lohateny"
 
@@ -2654,3 +2646,9 @@ msgstr "Toer."
 #, php-format
 msgid "Results [%s]"
 msgstr "Valiny [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Arisiva"
+
+#~ msgid "Current"
+#~ msgstr "Ankehitriny"
