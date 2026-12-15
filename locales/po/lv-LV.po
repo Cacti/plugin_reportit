@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Vienumi"
 
 #: view.php
-msgid "Archive"
-msgstr "Arhīvs"
-
-#: view.php
-msgid "Current"
-msgstr "Pašreizējais"
-
-#: view.php
 msgid "Title"
 msgstr "Virsraksts"
 
@@ -2654,3 +2646,9 @@ msgstr "Poz."
 #, php-format
 msgid "Results [%s]"
 msgstr "Rezultāti [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Arhīvs"
+
+#~ msgid "Current"
+#~ msgstr "Pašreizējais"
