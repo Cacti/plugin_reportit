@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "아이템"
 
 #: view.php
-msgid "Archive"
-msgstr "아카이브"
-
-#: view.php
-msgid "Current"
-msgstr "현재 비번"
-
-#: view.php
 msgid "Title"
 msgstr "제목"
 
@@ -2655,6 +2647,12 @@ msgstr "위치."
 #, php-format
 msgid "Results [%s]"
 msgstr "결과 [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "아카이브"
+
+#~ msgid "Current"
+#~ msgstr "현재 비번"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "공개 보고서 차트"
