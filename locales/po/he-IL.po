@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "פריטים"
 
 #: view.php
-msgid "Archive"
-msgstr "ארכיון"
-
-#: view.php
-msgid "Current"
-msgstr "נוכחי"
-
-#: view.php
 msgid "Title"
 msgstr "כותרת"
 
@@ -2655,6 +2647,12 @@ msgstr "מיקום."
 #, php-format
 msgid "Results [%s]"
 msgstr "תוצאות [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "ארכיון"
+
+#~ msgid "Current"
+#~ msgstr "נוכחי"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "תרשימי דוחות ציבוריים"
