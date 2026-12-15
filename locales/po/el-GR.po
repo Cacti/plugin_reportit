@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "Στοιχεία"
 
 #: view.php
-msgid "Archive"
-msgstr "Αρχείο"
-
-#: view.php
-msgid "Current"
-msgstr "Τρέχων"
-
-#: view.php
 msgid "Title"
 msgstr "Τίτλος"
 
@@ -2655,6 +2647,12 @@ msgstr "Θέσ."
 #, php-format
 msgid "Results [%s]"
 msgstr "Αποτελέσματα [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Αρχείο"
+
+#~ msgid "Current"
+#~ msgstr "Τρέχων"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "Δημόσια Γραφήματα Αναφορών"
