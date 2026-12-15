@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Ihe Gasị"
 
 #: view.php
-msgid "Archive"
-msgstr "Chekwaa n'Ebe Nchekwa"
-
-#: view.php
-msgid "Current"
-msgstr "Ugbu a"
-
-#: view.php
 msgid "Title"
 msgstr "Isiokwu"
 
@@ -2654,3 +2646,9 @@ msgstr "Ọnọ."
 #, php-format
 msgid "Results [%s]"
 msgstr "Nsonaazụ [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Chekwaa n'Ebe Nchekwa"
+
+#~ msgid "Current"
+#~ msgstr "Ugbu a"
