@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Walxaha"
 
 #: view.php
-msgid "Archive"
-msgstr "Kaydi"
-
-#: view.php
-msgid "Current"
-msgstr "Hadda"
-
-#: view.php
 msgid "Title"
 msgstr "Cinwaanka"
 
@@ -2654,3 +2646,9 @@ msgstr "Boos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Natiijooyinka [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Kaydi"
+
+#~ msgid "Current"
+#~ msgstr "Hadda"
