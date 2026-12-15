@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Επιστρέφει την πρώτη τιμή μέτρησης"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Αριθμός NaNs"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Επιστρέφει τον αριθμό των τιμών"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Διάμεσος"
 
@@ -891,14 +883,6 @@ msgstr "Πίνακας διάγραμμα 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Αράχνη"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Λειτουργία"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Επιστρέφει την τιμή που εμφανίζεται συχνότερα ανά DS"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "Διπλή συντομογραφία"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Τα ενδιάμεσα αποτελέσματα χρησιμοποιούνται από άλλες μετρήσεις."
 
@@ -2647,6 +2635,18 @@ msgstr "Θέσ."
 #, php-format
 msgid "Results [%s]"
 msgstr "Αποτελέσματα [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Αριθμός NaNs"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Επιστρέφει τον αριθμό των τιμών"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Λειτουργία"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Επιστρέφει την τιμή που εμφανίζεται συχνότερα ανά DS"
 
 #~ msgid "Archive"
 #~ msgstr "Αρχείο"
