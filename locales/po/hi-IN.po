@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "वस्तुएं"
 
 #: view.php
-msgid "Archive"
-msgstr "आर्काइव"
-
-#: view.php
-msgid "Current"
-msgstr "वर्तमान"
-
-#: view.php
 msgid "Title"
 msgstr "शीर्षक"
 
@@ -2655,6 +2647,12 @@ msgstr "स्थिति"
 #, php-format
 msgid "Results [%s]"
 msgstr "परिणाम [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "आर्काइव"
+
+#~ msgid "Current"
+#~ msgstr "वर्तमान"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "सार्वजनिक रिपोर्ट चार्ट"
