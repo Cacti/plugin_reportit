@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "Items"
 
 #: view.php
-msgid "Archive"
-msgstr "Archiveren"
-
-#: view.php
-msgid "Current"
-msgstr "Huidig"
-
-#: view.php
 msgid "Title"
 msgstr "Titel"
 
@@ -2655,6 +2647,12 @@ msgstr "Pos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Resultaten [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Archiveren"
+
+#~ msgid "Current"
+#~ msgstr "Huidig"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "Grafieken van openbare rapporten"
