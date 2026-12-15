@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Abubuwa"
 
 #: view.php
-msgid "Archive"
-msgstr "Taskace"
-
-#: view.php
-msgid "Current"
-msgstr "Na Yanzu"
-
-#: view.php
 msgid "Title"
 msgstr "Take"
 
@@ -2654,3 +2646,9 @@ msgstr "Mats."
 #, php-format
 msgid "Results [%s]"
 msgstr "Sakamako [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Taskace"
+
+#~ msgid "Current"
+#~ msgstr "Na Yanzu"
