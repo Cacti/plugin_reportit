@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Ibintu"
 
 #: view.php
-msgid "Archive"
-msgstr "Shyingura"
-
-#: view.php
-msgid "Current"
-msgstr "Ibiriho ubu"
-
-#: view.php
 msgid "Title"
 msgstr "Umutwe"
 
@@ -2654,3 +2646,9 @@ msgstr "Umw."
 #, php-format
 msgid "Results [%s]"
 msgstr "Ibisubizo [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Shyingura"
+
+#~ msgid "Current"
+#~ msgstr "Ibiriho ubu"
