@@ -56,6 +56,11 @@ function reportit_test_template_rows(array $measurands, array $variables = []): 
 			return array_map(fn ($abbreviation) => ['abbreviation' => $abbreviation], $variables);
 		}
 
+		// the metrics before this one, whose results a formula can use
+		if (strpos($sql, 'SELECT abbreviation, spanned') !== false) {
+			return array_values(array_filter($measurands, fn ($measurand) => $measurand['id'] < $params[1]));
+		}
+
 		return [];
 	};
 }
@@ -93,7 +98,8 @@ describe('formula variables', function () {
 			->and(reportit_formula_value('1e3'))->toBe('1000')
 			->and(reportit_formula_value(REPORTIT_NAN))->toBe('NAN')
 			->and(reportit_formula_value(INF))->toBe('INF')
-			->and(reportit_formula_value(-INF))->toBe('-INF')
+			->and(reportit_formula_value(-INF))->toBe('(-INF)')
+			->and(reportit_formula_value(-2.5))->toBe('(-2.5)')
 			->and(reportit_formula_value("1+system('id')"))->toBe('NAN')
 			->and(reportit_formula_value(null))->toBe('NAN');
 	});
@@ -149,8 +155,9 @@ describe('f_cmp', function () {
 describe('reportit_invalid_formulas', function () {
 	it('accepts the formulas the metric form accepts', function () {
 		reportit_test_template_rows([
-			['id' => 1, 'abbreviation' => 'AVG', 'calc_formula' => 'f_avg * c1v'],
-			['id' => 2, 'abbreviation' => 'UTIL', 'calc_formula' => "f_max/maxValue\n*100"],
+			['id' => 1, 'abbreviation' => 'AVG', 'calc_formula' => 'f_avg * c1v', 'spanned' => ''],
+			['id' => 2, 'abbreviation' => 'UTIL', 'calc_formula' => "f_max/maxValue\n*100", 'spanned' => ''],
+			['id' => 3, 'abbreviation' => 'BOTH', 'calc_formula' => 'UTIL+AVG', 'spanned' => ''],
 		], ['c1v']);
 
 		expect(reportit_invalid_formulas(3))->toBe([]);
@@ -158,7 +165,7 @@ describe('reportit_invalid_formulas', function () {
 
 	it('refuses an abbreviation that is not letters and digits, as it becomes a formula token', function () {
 		reportit_test_template_rows([
-			['id' => 1, 'abbreviation' => 'abs(-2)', 'calc_formula' => 'f_avg'],
+			['id' => 1, 'abbreviation' => 'abs(-2)', 'calc_formula' => 'f_avg', 'spanned' => ''],
 			['id' => 2, 'abbreviation' => 'OK', 'calc_formula' => 'f_avg'],
 		]);
 
@@ -167,8 +174,8 @@ describe('reportit_invalid_formulas', function () {
 
 	it('refuses a formula with anything else, and an empty one', function () {
 		reportit_test_template_rows([
-			['id' => 1, 'abbreviation' => 'AVG', 'calc_formula' => "f_avg+system('id')"],
-			['id' => 2, 'abbreviation' => 'NONE', 'calc_formula' => ''],
+			['id' => 1, 'abbreviation' => 'AVG', 'calc_formula' => "f_avg+system('id')", 'spanned' => ''],
+			['id' => 2, 'abbreviation' => 'NONE', 'calc_formula' => '', 'spanned' => ''],
 			['id' => 3, 'abbreviation' => 'OK', 'calc_formula' => 'f_avg'],
 		]);
 
@@ -178,6 +185,79 @@ describe('reportit_invalid_formulas', function () {
 			->and($invalid['AVG'])->toStartWith('Invalid characters')
 			->and($invalid['NONE'])->toBe('Empty formula');
 	});
+
+	it('refuses a name that only consists of parts of allowed names', function () {
+		// removing YH leaves SAI, so the text holds nothing but allowed names
+		reportit_test_template_rows([
+			['id' => 1, 'abbreviation' => 'YH', 'calc_formula' => 'f_avg', 'spanned' => ''],
+			['id' => 2, 'abbreviation' => 'SAI', 'calc_formula' => 'f_avg', 'spanned' => ''],
+			['id' => 3, 'abbreviation' => 'SUM', 'calc_formula' => 'SAYHI(1)', 'spanned' => ''],
+		]);
+
+		expect(array_keys(reportit_invalid_formulas(3)))->toBe(['SUM']);
+	});
+
+	it('refuses an abbreviation used like a function when a shorter one is part of it', function () {
+		reportit_test_template_rows([
+			['id' => 1, 'abbreviation' => 'A', 'calc_formula' => 'f_avg', 'spanned' => ''],
+			['id' => 2, 'abbreviation' => 'SAYHI', 'calc_formula' => 'f_avg', 'spanned' => ''],
+			['id' => 3, 'abbreviation' => 'SUM', 'calc_formula' => 'SAYHI(1)', 'spanned' => ''],
+		]);
+
+		expect(array_keys(reportit_invalid_formulas(3)))->toBe(['SUM']);
+	});
+});
+
+describe('reserved metric names', function () {
+	it('are the words for a missing number and the variables of the plugin', function (string $name) {
+		expect(reportit_is_reserved_name($name))->toBeTrue();
+	})->with(['NAN', 'nan', 'INF', 'Inf', 'NULL', 'null', 'maxValue', 'maxRRDValue', 'step', 'c1v', 'c12v']);
+
+	it('are not other names, words of PHP among them', function (string $name) {
+		expect(reportit_is_reserved_name($name))->toBeFalse();
+	})->with(['AVG', 'MAX', 'SUM', 'P95', 'STEP', 'MAXVALUE', 'C1V', 'PRINT', 'EXIT', 'INCLUDE', 'NEW', 'AND', 'TRUE', 'LIST', 'PUBLIC', "c1v\n"]);
+
+	it('are refused for a new metric and kept for a stored one', function () {
+		reportit_test_template_rows([
+			['id' => 1, 'abbreviation' => 'NULL', 'calc_formula' => 'f_avg', 'spanned' => ''],
+			['id' => 2, 'abbreviation' => 'SUM', 'calc_formula' => 'NULL+1', 'spanned' => ''],
+		]);
+
+		expect(reportit_invalid_formulas(3, true))->toBe(['NULL' => 'Reserved abbreviation'])
+			->and(reportit_invalid_formulas(3))->toBe([]);
+	});
+});
+
+describe('validate_calc_formula', function () {
+	$names = ['AVG:traffic_in', 'AVG:traffic-out', 'AVG', 'A', 'AV'];
+
+	it('accepts every kind of name, longest first', function (string $formula) use ($names) {
+		expect(validate_calc_formula($formula, $names, ['maxValue', 'c1v', 'c11v'], ['ifSpeed', 'ifHighSpeed', 'disk.io-total']))->toBe('VALID');
+	})->with([
+		'interim results'         => '(AVG:traffic_in+AVG:traffic-out-AVG)*A/AV',
+		'functions'               => 'f_if(f_gt(f_max,0.95*maxValue),f_xth(95.5),f_nan+f_isNaN(f_1st,1,0))',
+		'aliases and variables'   => 'f_int(f_avg*c11v/c1v)+f_rnd(69.5)',
+		'data query variables'    => 'f_max*100/ifHighSpeed+ifSpeed',
+		'other data query names'  => 'f_max*disk.io-total',
+		'line breaks'             => "f_avg\r\n* 8\n+ 1",
+	]);
+
+	it('refuses joined names, unknown names and a name used as a function', function (string $formula) use ($names) {
+		expect(validate_calc_formula($formula, $names, ['maxValue', 'c1v'], ['ifSpeed']))->not->toBe('VALID');
+	})->with(['AVAVG', 'f_avg2', '2f_avg', 'f_avgmaxValue', 'maxValues', 'f_if', 'f_avg(1)', 'AVG(1)', 'c1v(1)', 'ifSpeed(1)', 'maxVf_avgalue', '5f_int(1)', 'Ef_int(1)', 'f_avg$', '(1', '1+', '+1', '1/0', '']);
+});
+
+describe('validate_calc_formula with many names', function () {
+	it('reads a formula when 5,000 names are allowed', function () {
+		$names = array_map(fn ($i) => 'METRIC' . $i . ':traffic_in', range(1, 5000));
+
+		expect(validate_calc_formula('METRIC1:traffic_in+METRIC4999:traffic_in*f_avg', $names, ['maxValue'], []))->toBe('VALID')
+			->and(validate_calc_formula('METRIC1:traffic_in+METRIC5001:traffic_in', $names, ['maxValue'], []))->not->toBe('VALID');
+	});
+
+	it('reads a name of digits as a name only where it is not part of a number', function (string $formula, string $result) {
+		expect(validate_calc_formula($formula, ['95', '95TH'], [], []))->toBe($result);
+	})->with([['95TH*2', 'VALID'], ['9.95', 'VALID'], ['95.5+195', 'VALID'], ['95+1', 'VALID']]);
 });
 
 describe('importing a template', function () {
@@ -223,6 +303,12 @@ describe('importing a template', function () {
 		[$invalid] = reportit_test_import('f_avg', 'abs(-2)');
 
 		expect(array_keys($invalid))->toBe(['abs(-2)']);
+	});
+
+	it('removes a template again when an abbreviation is a reserved word', function () {
+		[$invalid] = reportit_test_import('f_avg', 'NULL');
+
+		expect($invalid)->toBe(['NULL' => 'Reserved abbreviation']);
 	});
 
 	it('removes a template again when a formula is not valid', function () {

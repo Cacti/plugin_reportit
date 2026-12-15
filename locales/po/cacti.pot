@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr ""
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr ""
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr ""
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr ""
 
@@ -889,14 +881,6 @@ msgstr ""
 
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
-msgstr ""
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr ""
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
 msgstr ""
 
 #: lib/const_measurands.php
@@ -2240,6 +2224,10 @@ msgstr ""
 
 #: templates.php
 msgid "Duplicate abbreviation"
+msgstr ""
+
+#: templates.php
+msgid "This abbreviation is a reserved word"
 msgstr ""
 
 #: templates.php

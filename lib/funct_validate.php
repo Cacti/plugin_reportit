@@ -90,6 +90,12 @@ function last_error($errno, $errstr, $errfile = '', $errline = 0): bool {
 function validate_calc_formula(string $calc_formula, array $calc_intersizes, array $calc_var_names, array $calc_data_query_variables): string {
 	global $calc_fct_names, $calc_fct_names_params, $calc_fct_aliases;
 
+	$calc_formula = str_replace([' ', "\r\n", "\n"], '', $calc_formula);
+
+	if ($calc_formula === '') {
+		return 'Empty formula';
+	}
+
 	// Valid signs:
 	$valids['intersizes']['S']   = $calc_intersizes;
 	$valids['intersizes']['R']   = 'E';
@@ -118,7 +124,7 @@ function validate_calc_formula(string $calc_formula, array $calc_intersizes, arr
 		'++', '+*', '+/', '--', '-*', '-/', '**', '*/', '/*', '//',
 		'NE', 'EN',
 		'LR', 'L*', 'L/', '.L', 'EL', 'NL',
-		'RL', '+R', '-R', '*R', '/R', 'R.', 'RE', 'RN',
+		'RL', '+R', '-R', '*R', '/R', 'R.', 'RE', 'RN', 'RP',
 		'EE', '..', ',,', '.,', 'L,', ',R'
 	];
 
@@ -130,16 +136,18 @@ function validate_calc_formula(string $calc_formula, array $calc_intersizes, arr
 	// Invalid divisions:
 	$invaldiv = ['/0'];
 
-	// Search for invalid signs or function calls:
-	$debug = '';
-	$debug = str_replace([' ', "\r\n", "\n"], '', $calc_formula);
+	// Read the formula name by name, so that a name is always a whole allowed name
+	$classes = reportit_formula_classes($calc_formula, $valids);
 
-	foreach ($valids as $array) {
-		$debug = str_replace($array['S'], '', $debug);
-	}
+	if ($classes === false) {
+		// name what is not allowed, if removing the allowed names leaves any
+		$debug = $calc_formula;
 
-	if (strlen($debug) != 0) {
-		return "Invalid characters: $debug";
+		foreach ($valids as $array) {
+			$debug = str_replace($array['S'], '', $debug);
+		}
+
+		return strlen($debug) != 0 ? 'Invalid characters: ' . html_escape($debug) : "Syntax error:  <span style='color:blue'>$calc_formula<span>";
 	}
 
 	// Check the number of parenthensis;
@@ -168,11 +176,7 @@ function validate_calc_formula(string $calc_formula, array $calc_intersizes, arr
 	}
 
 	// Search invalid combinations of operators, functions and operands:
-	$debug = $calc_formula;
-
-	foreach ($valids as $array) {
-		$debug = str_replace($array['S'], $array['R'], $debug);
-	}
+	$debug = $classes;
 
 	// Blacklist
 	foreach ($invalids as $invalid) {
@@ -205,6 +209,125 @@ function validate_calc_formula(string $calc_formula, array $calc_intersizes, arr
 }
 
 /**
+ * Reads a formula from left to right as a list of names, numbers and signs.
+ *
+ * A name is the longest allowed one at its position and has to end there.
+ * Removing the allowed names one after the other is not the same, as the
+ * text left around a removed name can form another allowed name.
+ *
+ * @param string $formula The formula, without spaces and line breaks.
+ * @param array  $names   The allowed names, as keys.
+ *
+ * @return array|false A list of ['name', 'number' or 'sign', text], or false
+ *                     when the formula holds anything else.
+ */
+function reportit_read_formula(string $formula, array $names): array|false {
+	$longest = 0;
+
+	foreach ($names as $name => $value) {
+		$longest = max($longest, strlen((string) $name));
+	}
+
+	$tokens = [];
+	$offset = 0;
+	$end    = strlen($formula);
+
+	while ($offset < $end) {
+		$token = false;
+
+		for ($length = min($longest, $end - $offset); $length > 0; $length--) {
+			$name = substr($formula, $offset, $length);
+
+			if (!isset($names[$name])) {
+				continue;
+			}
+
+			$next = substr($formula, $offset + $length, 1);
+
+			// a name that ends in a letter or digit must not run into another one
+			if (preg_match('/\w$/', $name) && preg_match('/^[\w:]/', $next)) {
+				continue;
+			}
+
+			// a name of digits only is not a part of a decimal number
+			if (ctype_digit($name) && ($next === '.' || ($offset > 0 && $formula[$offset - 1] === '.'))) {
+				continue;
+			}
+
+			$token = ['name', $name];
+
+			break;
+		}
+
+		if ($token === false) {
+			if (preg_match('/\G\d+(?![\w:])/', $formula, $match, 0, $offset)) {
+				$token = ['number', $match[0]];
+			} elseif (strpos('().,+-*/', $formula[$offset]) !== false) {
+				$token = ['sign', $formula[$offset]];
+			} else {
+				return false;
+			}
+		}
+
+		$tokens[] = $token;
+		$offset += strlen($token[1]);
+	}
+
+	return $tokens;
+}
+
+/**
+ * Returns the class letter of each name, number and sign of a formula.
+ *
+ * @param string $formula The formula, without spaces and line breaks.
+ * @param array  $valids  The allowed names as 'S' and their class letter as
+ *                        'R', per kind of name.
+ *
+ * @return string|false The class letters, or false when the formula holds
+ *                      anything that is not allowed.
+ */
+function reportit_formula_classes(string $formula, array $valids): string|false {
+	$names   = [];
+	$classes = '';
+	$signs   = ['(' => 'L', ')' => 'R'];
+
+	foreach (['intersizes', 'functions', 'fct_nwp', 'fct_awp', 'variables', 'dq_variables'] as $kind) {
+		foreach ($valids[$kind]['S'] as $name) {
+			$names[$name] = $names[$name] ?? $valids[$kind]['R'];
+		}
+	}
+
+	$tokens = reportit_read_formula($formula, $names);
+
+	if ($tokens === false) {
+		return false;
+	}
+
+	foreach ($tokens as [$kind, $text]) {
+		if ($kind == 'name') {
+			$classes .= $names[$text];
+		} else {
+			$classes .= $kind == 'number' ? 'N' : ($signs[$text] ?? $text);
+		}
+	}
+
+	return $classes;
+}
+
+/**
+ * Tells whether a metric name already has a meaning in a formula: the words
+ * for a missing or infinite number in any case, and the variables of the
+ * plugin in their own spelling. Such a name is not given to a new metric.
+ *
+ * @param string $name The metric name.
+ *
+ * @return bool Whether the name is reserved.
+ */
+function reportit_is_reserved_name(string $name): bool {
+	return preg_match('/^(?:(?i:nan|inf|null)|maxValue|maxRRDValue|step|c\d+v)$/D', $name) === 1;
+}
+
+/**
  * The metric formulas of a template that the metric form would refuse.
  *
  * Formulas are calculated with eval(), so a formula that did not come
@@ -213,14 +336,16 @@ function validate_calc_formula(string $calc_formula, array $calc_intersizes, arr
  * Every built-in variable is accepted, so a formula using maxValue stays
  * valid when its data template has no numeric maximum.
  *
- * @param int $template_id The template.
+ * @param int  $template_id The template.
+ * @param bool $new         Whether the metrics are new and may not have a
+ *                          reserved name. A stored metric keeps its name.
  *
  * @return array The reason each refused formula was refused, keyed by
  *               the metric abbreviation.
  *
  * @global array $calc_variables The built-in formula variables.
  */
-function reportit_invalid_formulas(int $template_id): array {
+function reportit_invalid_formulas(int $template_id, bool $new = false): array {
 	global $calc_variables;
 
 	$measurands = db_fetch_assoc_prepared('SELECT id, abbreviation, calc_formula
@@ -242,8 +367,10 @@ function reportit_invalid_formulas(int $template_id): array {
 		$formula = str_replace([' ', "\r\n", "\n"], '', (string) $measurand['calc_formula']);
 
 		// abbreviations become formula tokens, so they take the metric form's rule too
-		if (!preg_match('/^[a-zA-Z0-9]+$/', (string) $measurand['abbreviation'])) {
+		if (!preg_match('/^[a-zA-Z0-9]+$/D', (string) $measurand['abbreviation'])) {
 			$result = 'Invalid abbreviation';
+		} elseif ($new && reportit_is_reserved_name((string) $measurand['abbreviation'])) {
+			$result = 'Reserved abbreviation';
 		} elseif ($formula == '') {
 			$result = 'Empty formula';
 		} else {

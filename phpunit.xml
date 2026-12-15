@@ -30,6 +30,7 @@
             <file>setup.php</file>
             <file>system/install.php</file>
             <file>system/upgrade.php</file>
+            <file>lib/const_measurands.php</file>
             <file>lib/const_reports.php</file>
             <file>lib/const_runtime.php</file>
             <file>lib/const_view.php</file>

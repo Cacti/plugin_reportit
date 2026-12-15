@@ -179,3 +179,49 @@ it('refuses a variable whose default is out of range and marks its field', funct
 	expect($_SESSION['sess_error_fields'])->toHaveKey('default_value');
 	expect(reportit_test_saved_rows('plugin_reportit_variables'))->toBe([]);
 });
+
+it('refuses a reserved word as the abbreviation of a metric, unless it is stored already', function (string $id, string $abbreviation, bool $refused) {
+	require_once __DIR__ . '/../../lib/funct_validate.php';
+
+	(function () {
+		require __DIR__ . '/../../lib/const_measurands.php';
+
+		foreach (get_defined_vars() as $name => $value) {
+			$GLOBALS[$name] = $value;
+		}
+	})();
+
+	$GLOBALS['type_specifier'] = [0 => 'None'];
+	$GLOBALS['precision']      = [0 => 'None'];
+
+	$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql) => strpos($sql, 'COUNT(*)') !== false ? '0' : 'NAN';
+
+	$_POST = [
+		'save_component_measurand' => '1',
+		'id'                       => $id,
+		'template_id'              => '3',
+		'name'                     => 'Average',
+		'abbreviation'             => $abbreviation,
+		'unit'                     => 'Bit',
+		'calc_formula'             => 'f_avg',
+		'cf'                       => '1',
+		'rounding'                 => '0',
+		'data_type'                => '0',
+		'data_precision'           => '0',
+	];
+
+	reportit_test_templates_form_save();
+
+	expect(isset($_SESSION['sess_error_fields']['abbreviation']))->toBe($refused)
+		->and(reportit_test_saved_rows('plugin_reportit_measurands'))->toHaveCount($refused ? 0 : 1);
+
+	unset($GLOBALS['__test_db_fetch_cell_prepared'], $_SESSION['reportit_measurand_post']);
+})->with([
+	'new, reserved'     => ['0', 'Null', true],
+	'changed, reserved' => ['5', 'INF', true],
+	'with a line break' => ['0', "AVG\n", true],
+	'new, usual'        => ['0', 'AVG', false],
+	'changed, usual'    => ['5', 'AVG', false],
+	'stored, reserved'  => ['5', 'NAN', false],
+	'a word of PHP'     => ['0', 'PRINT', false],
+]);

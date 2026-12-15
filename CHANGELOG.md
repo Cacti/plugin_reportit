@@ -2,6 +2,16 @@
 
 --- develop ---
 
+* security: Check the text of a metric formula again right before it is calculated, so only numbers, operators, brackets, commas and the formula functions are ever calculated; a formula that is refused or cannot be calculated, such as a division by zero, has no result instead of ending the report run, and the run logs one message per metric that names the report and the reason
+* security: Read a metric formula name by name when it is checked, so it can only hold whole allowed names, and a name without parameters cannot be followed by a parenthesis
+* issue: Replace every use of a name in a metric formula once and as a whole, so `AVG*AVG` is calculated, the variable `nan` no longer changes other names that hold it, and one data source name can be the start of another
+* issue: Put negative values in a metric formula in brackets, so `f_max-f_min` is calculated when `f_min` is negative
+* issue: Calculate `f_sd`, which always ended with an error, and `f_xth(100)`
+* issue: Give no result to a metric that uses one that could not be calculated
+* issue: Show a metric without a result as NA on the report page, where it ended with an error, in its summary rows and in every export, and show a result of 0 as 0 instead of NA
+* issue: Show the report page without a summary row when the summary asked for does not exist, where it ended with an error
+* issue: Refuse `NAN`, `INF`, `NULL` and the names of the plugin's variables as the abbreviation of a new or imported metric, as they already have a meaning in a formula
+* issue: Remove `f_nan` and `f_mode` from the formula help, as they were never calculated
 * security: Remove the code that read and wrote report archives: its folder setting no longer exists, so the report graph link could look for an archive in the root folder of the file system. Archives written by earlier versions are left where they are
 * feature: Remove the bundled PclZip library, which only the report archives used
 * issue#189: Show a validation error when a dropdown variable has a blank or nonnumeric bound instead of failing during the step calculation

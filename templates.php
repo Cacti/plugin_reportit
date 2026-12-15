@@ -1058,7 +1058,7 @@ function form_save(): void {
 		input_validate_input_key($post['rounding'], [0, 1, 2], true);
 
 		form_input_validate($post['name'], 'name', '', false, 3);
-		form_input_validate($post['abbreviation'], 'abbreviation', '^[a-zA-Z0-9]+$', false, 3);
+		form_input_validate($post['abbreviation'], 'abbreviation', '^[a-zA-Z0-9]+\z', false, 3);
 		form_input_validate($post['unit'], 'unit', '^[\/\\\$a-zA-Z0-9%²³-]+$', false, 3);
 		form_input_validate($post['calc_formula'], 'calc_formula', '', false, 3);
 		form_input_validate($post['cf'], 'cf', '[1-4]', false, 3);
@@ -1074,6 +1074,16 @@ function form_save(): void {
 
 		if ($count != 0) {
 			session_custom_error_message('abbreviation', __('Duplicate abbreviation', 'reportit'));
+		}
+
+		// A stored metric with a reserved name can still be saved under it.
+		$stored = $post['id'] != 0 ? db_fetch_cell_prepared('SELECT abbreviation
+			FROM plugin_reportit_measurands
+			WHERE id = ?',
+			[$post['id']]) : '';
+
+		if ($post['abbreviation'] !== $stored && reportit_is_reserved_name($post['abbreviation'])) {
+			session_custom_error_message('abbreviation', __('This abbreviation is a reserved word', 'reportit'));
 		}
 
 		// Check calculation formula
@@ -1095,10 +1105,7 @@ function form_save(): void {
 
 			$new = $post['abbreviation'];
 
-			$old = db_fetch_cell_prepared('SELECT abbreviation
-				FROM plugin_reportit_measurands
-				WHERE id = ?',
-				[$post['id']]);
+			$old = $stored;
 
 			if ($old != $new) {
 				$dependencies = db_fetch_assoc_prepared('SELECT id, calc_formula

@@ -1002,7 +1002,7 @@ function show_table_view(array $data, array $ds_description, $rs_description, $o
 					print '<td>' . $description . '</td>';
 
 					foreach ($additional as $array) {
-						print '<td class="right">' . get_unit($calc_fct($array['values']), $array['rounding'], $array['data_type'], $array['data_precision']) . '</td>';
+						print '<td class="right">' . get_unit(reportit_summarize($calc_fct, $array['values']), $array['rounding'], $array['data_type'], $array['data_precision']) . '</td>';
 					}
 				}
 			}
@@ -1011,7 +1011,7 @@ function show_table_view(array $data, array $ds_description, $rs_description, $o
 		default:
 			print '<tr></tr>';
 
-			if (cacti_sizeof($additional)) {
+			if (cacti_sizeof($additional) && isset($add_info[get_request_var('info')])) {
 				form_alternate_row();
 				$description = $add_info[get_request_var('info')][0];
 				$calc_fct    = $add_info[get_request_var('info')][1];
@@ -1019,7 +1019,7 @@ function show_table_view(array $data, array $ds_description, $rs_description, $o
 				print '<td>' . $description . '</td>';
 
 				foreach ($additional as $array) {
-					print '<td class="right">' . get_unit($calc_fct($array['values']), $array['rounding'], $array['data_type'], $array['data_precision']) . '</td>';
+					print '<td class="right">' . get_unit(reportit_summarize($calc_fct, $array['values']), $array['rounding'], $array['data_type'], $array['data_precision']) . '</td>';
 				}
 			}
 
@@ -1158,13 +1158,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 
 								print "<td title='$title' class='right'>";
 
-								if ($value == null) {
-									print 'NA';
-								} elseif ($value == 0) {
-									print $value;
-								} else {
-									print get_unit($value, $rounding, $data_type, $data_precision);
-								}
+								print get_unit($value, $rounding, $data_type, $data_precision);
 
 								print '</td>';
 

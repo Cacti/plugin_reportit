@@ -455,6 +455,12 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 
 		return $run_return;
 	}
+
+	$reserved_names = array_filter(array_column($report_definitions['measurands'], 'abbreviation'), 'reportit_is_reserved_name');
+
+	if (cacti_sizeof($reserved_names)) {
+		run_error(13, $report_id, 0, 'The abbreviations ' . implode(', ', $reserved_names) . ' are reserved names. The metrics are calculated, please give them another abbreviation.');
+	}
 	// ---------------------------
 
 	// ----- Prepare result table -----
@@ -545,6 +551,9 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 
 	debug($ds_cache, 'Defined Cache > Metrics (spanned)');
 	//
+
+	// The reason each metric without a result has none
+	$failed_metrics = [];
 
 	// ----- Start analysing each RRD -----
 	for ($i = 0; $i < $number_of_rrds; $i++) {
@@ -839,7 +848,7 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 		debug($variables, 'Variables');
 
 		// Start calculation
-		$results  = calculate($pre_data, $params, $variables, $df_cache, $dm_cache, $dr_cache, $dp_cache, $ds_cache);
+		$results  = calculate($pre_data, $params, $variables, $df_cache, $dm_cache, $dr_cache, $dp_cache, $ds_cache, $failed_metrics);
 
 		debug($results, 'Calculation results for saving');
 		// Start calculation
@@ -923,6 +932,11 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 
 		// Save values
 		db_execute("REPLACE plugin_reportit_results_$report_id SET id = $local_data_id, $list");
+	}
+
+	// once per metric, however many data sources are concerned
+	foreach ($failed_metrics as $abbreviation => $reason) {
+		run_error(13, $report_id, 0, "The metric $abbreviation of the report '{$report_definitions['report']['name']}' has no result for at least one data source: $reason.");
 	}
 
 	// store results in the table, with the report data

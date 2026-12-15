@@ -801,3 +801,46 @@ describe('the report actions of a user who creates reports but does not manage t
 			->and($result['body'])->toContain('Permission denied');
 	});
 });
+
+describe('the page of a report with empty results', function () {
+	beforeEach(function () {
+		$template = reportit_e2e_make_template('e2e-reportit-empty', $this->sources);
+		$admin    = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_admin']);
+		$metric   = (int) reportit_e2e_cell('SELECT id FROM plugin_reportit_measurands WHERE template_id = ?', [$template]);
+
+		$this->report = reportit_e2e_make_report('e2e-reportit-empty', $admin, $template);
+		$this->table  = 'plugin_reportit_results_' . $this->report;
+
+		reportit_e2e_exec("UPDATE plugin_reportit_measurands SET visible = 'on', data_precision = 2 WHERE id = ?", [$metric]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET ds_description = 'rit_e2e_out', rs_def = ?, start_date = '2026-01-01', end_date = '2026-01-01' WHERE id = ?", [$metric . '-1', $this->report]);
+		reportit_e2e_exec("CREATE TABLE {$this->table} (id INT NOT NULL PRIMARY KEY, rit_e2e_out__$metric DOUBLE)");
+
+		foreach ([990011 => null, 990012 => 0, 990013 => 2.5] as $id => $result) {
+			reportit_e2e_exec("INSERT INTO {$this->table} VALUES (?, ?)", [$id, $result]);
+			reportit_e2e_exec('INSERT INTO plugin_reportit_data_items (id, report_id) VALUES (?, ?)', [$id, $this->report]);
+			reportit_e2e_exec("INSERT INTO data_template_data (local_data_id, data_template_id, name, name_cache) VALUES (?, ?, 'e2e', 'e2e')", [$id, REPORTIT_E2E_DATA_TEMPLATE]);
+		}
+	});
+
+	afterEach(function () {
+		if (reportit_e2e_config() !== null) {
+			reportit_e2e_exec("DROP TABLE IF EXISTS {$this->table}");
+			reportit_e2e_exec('DELETE FROM data_template_data WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
+		}
+	});
+
+	it('shows them as NA and 0 as 0, and leaves them out of the summary', function (string $info, array $summary) {
+		$result = reportit_e2e_client('e2e_reportit_admin')->request('GET', '/plugins/reportit/view.php?action=show_report&id=' . $this->report . '&info=' . $info);
+
+		preg_match_all('#<td class=.right.[^>]*>\s*([^<]*?)\s*</td>#', $result['body'], $cells);
+
+		expect($result['status'])->toBe(200)
+			->and($cells[1])->toBe(array_merge(['NA', '0', '2.50'], $summary))
+			->and((int) reportit_e2e_cell("SELECT status FROM plugin_config WHERE directory = 'reportit'"))->toBe(1);
+	})->with([
+		'no summary'         => ['-2', []],
+		'every summary'      => ['-1', ['2.50', '0', '2.50', '1.25']],
+		'one summary'        => ['2', ['0']],
+		'an unknown summary' => ['99', []],
+	]);
+});
