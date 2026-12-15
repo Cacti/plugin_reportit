@@ -4,24 +4,12 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-13 18:06-0500\n"
-"PO-Revision-Date: 2026-11-26 05:53+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/reportit/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-13 18:06-0500\nPO-Revision-Date: 2026-12-15 12:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/reportit/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: setup.php
 #, php-format
 msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
+msgstr "შეცდომა: ReportIt-ს სჭირდება PHP %s ან უფრო ახალი. ამ სერვერზე გაშვებულია PHP %s. ასწიეთ PHP-ის ვერის ამ დამატების დაყენებამდე ან ჩართვამდე."
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -42,7 +30,7 @@ msgstr "განბლოკვა"
 
 #: include/global_arrays.php setup.php templates.php
 msgid "Export"
-msgstr "გატანa"
+msgstr "გატანა"
 
 #: include/global_arrays.php include/global_forms.php lib/const_reports.php
 #: lib/const_variables.php reportit.php templates.php view.php
@@ -309,7 +297,7 @@ msgstr "შეუცვლელი"
 
 #: include/global_arrays.php lib/const_measurands.php
 msgid "off"
-msgstr "გამრთ"
+msgstr "გამორთულია"
 
 #: include/global_arrays.php lib/const_measurands.php
 msgid "Binary SI-Prefixes (Base 1024)"
@@ -1161,7 +1149,7 @@ msgstr "სამუშაო დრო"
 
 #: lib/const_reports.php reportit.php
 msgid "From"
-msgstr "საწყისი"
+msgstr "საიდან"
 
 #: lib/const_reports.php reportit.php
 msgid "The startpoint of duration you want to analyse"
@@ -1169,7 +1157,7 @@ msgstr "ხანგრძლივობის საწყისი წერ�
 
 #: lib/const_reports.php reportit.php
 msgid "To"
-msgstr "საბოლოო"
+msgstr "სადამდე"
 
 #: lib/const_reports.php reportit.php
 msgid "The end of analysing time."
@@ -1347,139 +1335,123 @@ msgstr "საშუალო"
 
 #: lib/funct_compat.php
 msgid "Manual"
-msgstr ""
+msgstr "ხელით"
 
 #: lib/funct_compat.php
 msgid "Hourly"
-msgstr ""
+msgstr "საათში ერთხელ"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Monthly"
 msgid "Monthly on Day"
-msgstr "თვეში ერთხელ"
+msgstr "ყოველთვიურად კონკრეტულ დღეს"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Last Run"
 msgid "Last"
-msgstr "ბოლო გაშვება"
+msgstr "ბოლო"
 
 #: lib/funct_compat.php reportit.php
 msgid "Schedule"
 msgstr "გეგმა"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Schedule"
 msgid "Schedule Type"
-msgstr "გეგმა"
+msgstr "გეგმის ტიპი"
 
 #: lib/funct_compat.php
 msgid "How often the Report runs."
-msgstr ""
+msgstr "რამდენად ხშირად ეშვება ანგარიში."
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Working Time"
 msgid "Starting Date/Time"
-msgstr "სამუშაო დრო"
+msgstr "დაწყების თარიღი/დრო"
 
 #: lib/funct_compat.php
 msgid "When the Report first runs."
-msgstr ""
+msgstr "როდის ეშვება ანგარიში პირველად."
 
 #: lib/funct_compat.php
 msgid "Rerun Every"
-msgstr ""
+msgstr "თავიდან გაშვება ყოველ"
 
 #: lib/funct_compat.php
 msgid "Rerun the Report every X."
-msgstr ""
+msgstr "ანგარიშის თავიდან გაშვება ყოველ X-ში."
 
 #: lib/funct_compat.php
 msgid "Days of Week"
-msgstr ""
+msgstr "კვირის დღეები"
 
 #: lib/funct_compat.php
 msgid "What Day(s) of the week the Report runs."
-msgstr ""
+msgstr "კვირის რომელ დღე(ებ)-ში ეშვება ანგარიში."
 
 #: lib/funct_compat.php
 msgid "Months of Year"
-msgstr ""
+msgstr "წლის თვეები"
 
 #: lib/funct_compat.php
 msgid "What Month(s) of the Year the Report runs."
-msgstr ""
+msgstr "წლის რომელ თვე(ებ)-ში ეშვება ანგარიში."
 
 #: lib/funct_compat.php
 msgid "January"
-msgstr ""
+msgstr "იანვარი"
 
 #: lib/funct_compat.php
 msgid "February"
-msgstr ""
+msgstr "თებერვალი"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Search"
 msgid "March"
-msgstr "ძებნა"
+msgstr "მარტი"
 
 #: lib/funct_compat.php
 msgid "April"
-msgstr ""
+msgstr "აპრილი"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Monday"
 msgid "May"
-msgstr "ორშაბათი"
+msgstr "მაისი"
 
 #: lib/funct_compat.php
 msgid "June"
-msgstr ""
+msgstr "ივნისი"
 
 #: lib/funct_compat.php
 msgid "July"
-msgstr ""
+msgstr "ივლისი"
 
 #: lib/funct_compat.php
 msgid "August"
-msgstr ""
+msgstr "აგვისტო"
 
 #: lib/funct_compat.php
 msgid "September"
-msgstr ""
+msgstr "სექტემბერი"
 
 #: lib/funct_compat.php
 msgid "October"
-msgstr ""
+msgstr "ოქტომბერი"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Numbers"
 msgid "November"
-msgstr "რიცხვები"
+msgstr "ნოემბერი"
 
 #: lib/funct_compat.php
 msgid "December"
-msgstr ""
+msgstr "დეკემბერი"
 
 #: lib/funct_compat.php
-#, fuzzy
-#| msgid "Last Month"
 msgid "Days of Month"
-msgstr "ბოლო თვე"
+msgstr "თვის დღეები"
 
 #: lib/funct_compat.php
 msgid "What Day(s) of the Month the Report runs."
-msgstr ""
+msgstr "თვის რომელ დღე(ებ)-ში ეშვება ანგარიში."
 
 #: lib/funct_compat.php
 msgid "Week(s) of Month"
-msgstr ""
+msgstr "თვის კვირა"
 
 #: lib/funct_compat.php
 msgid "What Week(s) of the Month the Report runs."
@@ -1487,23 +1459,23 @@ msgstr ""
 
 #: lib/funct_compat.php
 msgid "First"
-msgstr ""
+msgstr "პირველი"
 
 #: lib/funct_compat.php
 msgid "Second"
-msgstr ""
+msgstr "მეორე"
 
 #: lib/funct_compat.php
 msgid "Third"
-msgstr ""
+msgstr "მესამე"
 
 #: lib/funct_compat.php
 msgid "Day(s) of Week"
-msgstr ""
+msgstr "კვირის დღე(ები)"
 
 #: lib/funct_compat.php
 msgid "Run Limit"
-msgstr ""
+msgstr "გაშვების ზღვარი"
 
 #: lib/funct_compat.php
 #, fuzzy
@@ -1561,17 +1533,17 @@ msgstr ""
 #: lib/funct_compat.php
 #, php-format
 msgid "The Report '%s' from source %s with id %s is scheduled to run!"
-msgstr ""
+msgstr "ანგარიში '%s' წყაროდან %s, id %s, დაგეგმილია გასაშვებად!"
 
 #: lib/funct_compat.php
 #, php-format
 msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
-msgstr ""
+msgstr "ანგარიში '%s' წყაროდან %s, id %s, შეცდომის გამო გასაშვებად არ დაიგეგმა!"
 
 #: lib/funct_compat.php
 #, php-format
 msgid "Cacti %s"
-msgstr ""
+msgstr "Cacti %s"
 
 #: lib/funct_export.php
 msgid "Report title"
@@ -2013,7 +1985,7 @@ msgstr "დარეპორტება"
 
 #: setup.php templates.php
 msgid "Templates"
-msgstr "ნიმუშები"
+msgstr "შაბლონები"
 
 #: setup.php
 msgid "No data source item selected"
@@ -2173,7 +2145,7 @@ msgstr "თავსებადი"
 
 #: templates.php
 msgid "Summary"
-msgstr "ჯამში"
+msgstr "შეჯამება"
 
 #: templates.php
 msgid "No"
@@ -2181,7 +2153,7 @@ msgstr "არა"
 
 #: templates.php
 msgid "Yes"
-msgstr "დიახ"
+msgstr "კი"
 
 #: templates.php
 msgid "No Compatible Templates Found"
@@ -2607,14 +2579,6 @@ msgid "Items"
 msgstr "ელემენტები"
 
 #: view.php
-msgid "Archive"
-msgstr "არქივი"
-
-#: view.php
-msgid "Current"
-msgstr "მიმდინარე"
-
-#: view.php
 msgid "Title"
 msgstr "სათაური"
 
@@ -2655,6 +2619,12 @@ msgstr "პოზ."
 #, php-format
 msgid "Results [%s]"
 msgstr "შედეგები [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "არქივი"
+
+#~ msgid "Current"
+#~ msgstr "მიმდინარე"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "საჯარო ანგარიშის დიაგრამები"
