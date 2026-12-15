@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Trả về giá trị đo hợp lệ đầu tiên trên mỗi DS"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Số lượng NaNs"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Trả về số NaN được lưu trữ trên mỗi DS"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Trung vị"
 
@@ -891,14 +883,6 @@ msgstr "Biểu đồ hình tròn 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Nhện"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Chế độ"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Trả về giá trị xuất hiện thường xuyên nhất trên mỗi DS"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "Viết tắt trùng lặp"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Kết quả tạm thời được sử dụng bởi các biện pháp khác."
 
@@ -2647,6 +2635,18 @@ msgstr "Vị trí"
 #, php-format
 msgid "Results [%s]"
 msgstr "Kết quả [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Số lượng NaNs"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Trả về số NaN được lưu trữ trên mỗi DS"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Chế độ"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Trả về giá trị xuất hiện thường xuyên nhất trên mỗi DS"
 
 #~ msgid "Archive"
 #~ msgstr "Lưu trữ"
