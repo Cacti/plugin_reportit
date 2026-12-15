@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-13 18:06-0500\nPO-Revision-Date: 2026-12-15 12:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/reportit/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: Cacti\n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-12-13 18:06-0500\n"
+"PO-Revision-Date: 2026-12-15 12:18+0000\n"
+"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
+"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/reportit/ka/>\n"
+"Language: ka-GE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: setup.php
 #, php-format
@@ -374,14 +386,6 @@ msgstr "f_1st - პირველი მნიშვნელობა"
 #: include/global_arrays.php lib/const_measurands.php
 msgid "Returns the first valid measured value per DS"
 msgstr "აბრუნებს პირველ ვალიდურ გაზომილ მნიშვნელობას თითოეული DS-ისთვის"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - NaN-ების რაოდენობა"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "აბრუნებს შენახული NaN-ების რაოდენობას თითოეული DS-ისთვის"
 
 #: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
@@ -879,14 +883,6 @@ msgstr "3D წრიული დიაგრამა"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "ობობა"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - რეჟიმი"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "აბრუნებს მნიშვნელობას, რომელიც ყველაზე ხშირად გვხვდება თითოეულ DS-ში"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2234,6 +2230,10 @@ msgid "Duplicate abbreviation"
 msgstr "გამეორებული აბრევიატურა"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "შუალედური შედეგები სხვა გასაზომი სიდიდეების მიერ გამოიყენება."
 
@@ -2619,6 +2619,18 @@ msgstr "პოზ."
 #, php-format
 msgid "Results [%s]"
 msgstr "შედეგები [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - NaN-ების რაოდენობა"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "აბრუნებს შენახული NaN-ების რაოდენობას თითოეული DS-ისთვის"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - რეჟიმი"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "აბრუნებს მნიშვნელობას, რომელიც ყველაზე ხშირად გვხვდება თითოეულ DS-ში"
 
 #~ msgid "Archive"
 #~ msgstr "არქივი"
