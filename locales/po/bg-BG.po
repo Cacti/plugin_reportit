@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Връща първата измерена стойност"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Брой NaNs"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Връща броя на стойностите"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - медиана"
 
@@ -891,14 +883,6 @@ msgstr "Кругова диаграма 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "паяк"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Режим"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Връща стойността, която се среща най-често за всеки DS"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "Дублирано съкращение"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Междинните резултати се използват от други измервания."
 
@@ -2647,6 +2635,18 @@ msgstr "Поз."
 #, php-format
 msgid "Results [%s]"
 msgstr "Резултати [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Брой NaNs"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Връща броя на стойностите"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Режим"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Връща стойността, която се среща най-често за всеки DS"
 
 #~ msgid "Archive"
 #~ msgstr "Архив"
