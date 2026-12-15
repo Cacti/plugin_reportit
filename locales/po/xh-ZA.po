@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Izinto"
 
 #: view.php
-msgid "Archive"
-msgstr "Uvimba"
-
-#: view.php
-msgid "Current"
-msgstr "Eyangoku"
-
-#: view.php
 msgid "Title"
 msgstr "Isihloko"
 
@@ -2654,3 +2646,9 @@ msgstr "Ind."
 #, php-format
 msgid "Results [%s]"
 msgstr "Iziphumo [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Uvimba"
+
+#~ msgid "Current"
+#~ msgstr "Eyangoku"
