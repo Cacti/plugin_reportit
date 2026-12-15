@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Itanga agaciro ka mbere kemewe kapimwe kuri buri DS"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Umubare wa NaN"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Itanga umubare w'uduciro twa NaNs tubitswe kuri buri DS"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Agaciro ko hagati"
 
@@ -890,14 +882,6 @@ msgstr "Igishushanyo cy'uruziga cya 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Igitagangurirwa (Spider)"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Agaciro kagaruka kenshi"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Itanga agaciro kagaragara kenshi kurusha utundi kuri buri DS"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "Impine yisubiyemo"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Ibisubizo by'agateganyo bikoreshwa n'ibindi bipimwa."
 
@@ -2646,6 +2634,18 @@ msgstr "Umw."
 #, php-format
 msgid "Results [%s]"
 msgstr "Ibisubizo [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Umubare wa NaN"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Itanga umubare w'uduciro twa NaNs tubitswe kuri buri DS"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Agaciro kagaruka kenshi"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Itanga agaciro kagaragara kenshi kurusha utundi kuri buri DS"
 
 #~ msgid "Archive"
 #~ msgstr "Shyingura"
