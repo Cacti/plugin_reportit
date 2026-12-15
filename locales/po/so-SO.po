@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Waxay soo celisaa qiimaha koowaad ee saxda ah ee la cabbiray DS kasta"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Tirada NaN-yada"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Waxay soo celisaa tirada NaN-yada ku kaydsan DS kasta"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Dhexdhexaadka"
 
@@ -890,14 +882,6 @@ msgstr "Jaantuska goobada 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Caaro"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Qiimaha Ugu Soo Noqnoqoshada Badan"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Waxay soo celisaa qiimaha ugu badan ee soo noqnoqda DS kasta"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "Soo-gaabin nuqul ah"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Natiijooyinka kumeelgaarka ah waxaa isticmaala cabbirro kale."
 
@@ -2646,6 +2634,18 @@ msgstr "Boos."
 #, php-format
 msgid "Results [%s]"
 msgstr "Natiijooyinka [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Tirada NaN-yada"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Waxay soo celisaa tirada NaN-yada ku kaydsan DS kasta"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Qiimaha Ugu Soo Noqnoqoshada Badan"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Waxay soo celisaa qiimaha ugu badan ee soo noqnoqda DS kasta"
 
 #~ msgid "Archive"
 #~ msgstr "Kaydi"
