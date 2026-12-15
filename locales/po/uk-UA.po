@@ -2606,14 +2606,6 @@ msgid "Items"
 msgstr "Елементи"
 
 #: view.php
-msgid "Archive"
-msgstr "Архів"
-
-#: view.php
-msgid "Current"
-msgstr "Поточний"
-
-#: view.php
 msgid "Title"
 msgstr "Назва"
 
@@ -2654,3 +2646,9 @@ msgstr "Поз."
 #, php-format
 msgid "Results [%s]"
 msgstr "Результати [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "Архів"
+
+#~ msgid "Current"
+#~ msgstr "Поточний"
