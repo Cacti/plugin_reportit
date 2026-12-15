@@ -2607,14 +2607,6 @@ msgid "Items"
 msgstr "项目"
 
 #: view.php
-msgid "Archive"
-msgstr "存档"
-
-#: view.php
-msgid "Current"
-msgstr "当前"
-
-#: view.php
 msgid "Title"
 msgstr "标题"
 
@@ -2655,6 +2647,12 @@ msgstr "位置"
 #, php-format
 msgid "Results [%s]"
 msgstr "结果 [%s]"
+
+#~ msgid "Archive"
+#~ msgstr "存档"
+
+#~ msgid "Current"
+#~ msgstr "当前"
 
 #~ msgid "Public Report Charts"
 #~ msgstr "公共报告图表"
