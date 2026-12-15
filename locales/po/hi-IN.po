@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "प्रति DS पहला मान्य मापा मान देता है"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - एनएएनएस की संख्या"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "प्रति DS संग्रहीत NaNs की संख्या देता है"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - माध्यिका"
 
@@ -891,14 +883,6 @@ msgstr "पाइ चार्ट 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "मकड़ी"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - मोड"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "प्रति DS सबसे अधिक बार प्रकट होने वाला मान लौटाता है"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "डुप्लिकेट संक्षिप्त नाम"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "अंतरिम परिणाम अन्य मापकों द्वारा उपयोग किए जाते हैं।"
 
@@ -2647,6 +2635,18 @@ msgstr "स्थिति"
 #, php-format
 msgid "Results [%s]"
 msgstr "परिणाम [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - एनएएनएस की संख्या"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "प्रति DS संग्रहीत NaNs की संख्या देता है"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - मोड"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "प्रति DS सबसे अधिक बार प्रकट होने वाला मान लौटाता है"
 
 #~ msgid "Archive"
 #~ msgstr "आर्काइव"
