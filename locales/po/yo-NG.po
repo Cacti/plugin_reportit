@@ -387,14 +387,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Ń dá iye àkọ́kọ́ tí ó wúlò tí a wọ̀n padà fún DS kọ̀ọ̀kan"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Iye Àwọn NaN"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Ń dá iye àwọn NaN tí a tọ́jú padà fún DS kọ̀ọ̀kan"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Àárín"
 
@@ -890,14 +882,6 @@ msgstr "Àtẹ páì 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Aláǹtakùn"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Èyí Tó Wọ́pọ̀ Jùlọ"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Ń dá iye tó máa ń fara hàn jù lọ padà fún DS kọ̀ọ̀kan"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2261,6 +2245,10 @@ msgid "Duplicate abbreviation"
 msgstr "Ìkékúrú ẹ̀dà"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Àwọn ohun ìwọ̀n míràn ń lo àwọn èsì àkókò díẹ̀."
 
@@ -2646,6 +2634,18 @@ msgstr "Ipò."
 #, php-format
 msgid "Results [%s]"
 msgstr "Àwọn Èsì [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Iye Àwọn NaN"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Ń dá iye àwọn NaN tí a tọ́jú padà fún DS kọ̀ọ̀kan"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Èyí Tó Wọ́pọ̀ Jùlọ"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Ń dá iye tó máa ń fara hàn jù lọ padà fún DS kọ̀ọ̀kan"
 
 #~ msgid "Archive"
 #~ msgstr "Àká Ìpamọ́"
