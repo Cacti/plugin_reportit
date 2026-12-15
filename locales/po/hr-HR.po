@@ -386,14 +386,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "Vraća prvu valjanu izmjerenu vrijednost po DS-u"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - Broj NaN vrijednosti"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "Vraća broj pohranjenih NaN vrijednosti po DS-u"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - Medijan"
 
@@ -889,14 +881,6 @@ msgstr "3D tortni grafikon"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "Paukova mreža"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - Mod"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "Vraća vrijednost koja se najčešće pojavljuje po DS-u"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2260,6 +2244,10 @@ msgid "Duplicate abbreviation"
 msgstr "Duplicirana kratica"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "Međurezultate koriste druge mjerene veličine."
 
@@ -2645,6 +2633,18 @@ msgstr "Poz."
 #, php-format
 msgid "Results [%s]"
 msgstr "Rezultati [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - Broj NaN vrijednosti"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "Vraća broj pohranjenih NaN vrijednosti po DS-u"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - Mod"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "Vraća vrijednost koja se najčešće pojavljuje po DS-u"
 
 #~ msgid "Archive"
 #~ msgstr "Arhiviraj"
