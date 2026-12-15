@@ -388,14 +388,6 @@ msgid "Returns the first valid measured value per DS"
 msgstr "DSごとに最初の有効な測定値を返します"
 
 #: include/global_arrays.php lib/const_measurands.php
-msgid "f_nan - Number of NaNs"
-msgstr "f_nan - NaN の数"
-
-#: include/global_arrays.php lib/const_measurands.php
-msgid "Returns the number of NaNs stored per DS"
-msgstr "DSごとに格納されているNaNの数を返します"
-
-#: include/global_arrays.php lib/const_measurands.php
 msgid "f_median - Median"
 msgstr "f_median - 中央値"
 
@@ -891,14 +883,6 @@ msgstr "円グラフ 3D"
 #: lib/const_graphs.php lib/const_view.php
 msgid "Spider"
 msgstr "スパイダー"
-
-#: lib/const_measurands.php
-msgid "f_mode - Mode"
-msgstr "f_mode - モード"
-
-#: lib/const_measurands.php
-msgid "Returns the value that appears most often per DS"
-msgstr "DS ごとに最も頻繁に出現する値を返します"
 
 #: lib/const_measurands.php
 msgid "Left (Opening) parenthesis"
@@ -2262,6 +2246,10 @@ msgid "Duplicate abbreviation"
 msgstr "重複する省略形"
 
 #: templates.php
+msgid "This abbreviation is a reserved word"
+msgstr ""
+
+#: templates.php
 msgid "Interim results are used by other measurands."
 msgstr "中間結果は、他の測定値で使用されます。"
 
@@ -2647,6 +2635,18 @@ msgstr "位置。"
 #, php-format
 msgid "Results [%s]"
 msgstr "結果 [%s]"
+
+#~ msgid "f_nan - Number of NaNs"
+#~ msgstr "f_nan - NaN の数"
+
+#~ msgid "Returns the number of NaNs stored per DS"
+#~ msgstr "DSごとに格納されているNaNの数を返します"
+
+#~ msgid "f_mode - Mode"
+#~ msgstr "f_mode - モード"
+
+#~ msgid "Returns the value that appears most often per DS"
+#~ msgstr "DS ごとに最も頻繁に出現する値を返します"
 
 #~ msgid "Archive"
 #~ msgstr "アーカイブ"
