@@ -47,7 +47,7 @@ function api_reportit_disable_report(int $id): void {
  */
 function api_reportit_enable_report(int $id): void {
 	db_execute_prepared('UPDATE plugin_reportit_reports
-		SET enabled = "on"
+		SET enabled = "on", retry_count = 0, retry_time = 0
 		WHERE id = ?',
 		[$id]);
 }
@@ -102,8 +102,10 @@ function api_reportit_duplicate_report(int $id, string $addition): void {
 		$report_data = [];
 	}
 
-	$report_data['id']   = 0;
-	$report_data['name'] = str_replace('<report_title>', $report_data['name'], $addition);
+	$report_data['id']          = 0;
+	$report_data['name']        = str_replace('<report_title>', $report_data['name'], $addition);
+	$report_data['retry_count'] = 0;
+	$report_data['retry_time']  = 0;
 
 	$new_id = sql_save($report_data, 'plugin_reportit_reports');
 

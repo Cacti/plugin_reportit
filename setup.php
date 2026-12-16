@@ -906,11 +906,34 @@ function reportit_poller_bottom(): void {
 	reports_log('Cacti ReportIt Reports reports found: ' . cacti_sizeof($reports), true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
 
 	if (cacti_sizeof($reports)) {
+		require_once(CACTI_PATH_BASE . '/plugins/reportit/lib/funct_runtime.php');
+
 		foreach ($reports as $report) {
 			if (reportit_scheduler_is_time_to_start($report)) {
 				reports_log('Reports processing report: ' . $report['name'], true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
 
+				// a scheduled run starts over, a mail that fails again plans its own retries
+				if (!empty($report['retry_count']) || !empty($report['retry_time'])) {
+					reportit_clear_retry((int) $report['id']);
+				}
+
 				$queued[] = reportit_schedule_report($report);
+			} elseif (reportit_retry_is_due($report, $now)) {
+				reports_log(sprintf('Reports retrying report: %s, attempt %d', $report['name'], (int) $report['retry_count'] + 1), true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
+
+				$queue_id = reportit_schedule_report($report, true);
+
+				// keep the count for the next plan; a retry that could not be queued stays due
+				if ($queue_id > 0) {
+					// a worker that already started owns retry_time
+					db_execute_prepared('UPDATE plugin_reportit_reports
+						SET retry_time = 0
+						WHERE id = ?
+						AND retry_time = ?',
+						[$report['id'], $report['retry_time']]);
+
+					$queued[] = $queue_id;
+				}
 			}
 		}
 	}
@@ -940,15 +963,23 @@ function reportit_poller_bottom(): void {
  *
  * @param array $report Reference, the plugin_reportit_reports row to
  *                      schedule.
+ * @param bool  $retry  True to send the results of the failed run again
+ *                      instead of calculating the report; the command
+ *                      carries the start of that run, so a retry of
+ *                      results a newer run replaced is dropped.
  *
  * @return mixed The queued report's tracking info (used by the caller
  *               to know a report was queued).
  */
-function reportit_schedule_report(&$report) {
+function reportit_schedule_report(&$report, bool $retry = false) {
 	require_once(CACTI_PATH_BASE . '/plugins/reportit/lib/funct_runtime.php');
 
 	$command  = read_config_option('path_php_binary');
 	$command .= ' ' . CACTI_PATH_BASE . '/plugins/reportit/poller_reportit.php';
+
+	if ($retry) {
+		$command .= ' --retry=' . reportit_run_generation($report);
+	}
 
 	$id     = $report['id'];
 	$name   = $report['name'];

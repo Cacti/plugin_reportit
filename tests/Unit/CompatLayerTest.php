@@ -456,13 +456,13 @@ describe('notifying and logging a report', function () {
 		};
 	}
 
-	function reportit_test_notify(array $attachments = []): void {
+	function reportit_test_notify(array $attachments = []): ?bool {
 		$raw  = ['rows' => 1];
 		$out  = '<p>raw</p>';
 		$html = '<p>html</p>';
 		$text = 'text';
 
-		reportit_compat_reports_log_and_notify(8, time(), 'html', 'reportit', 3, 'Subject', $raw, $out, $html, $text, $attachments, ['X-Test' => '1']);
+		return reportit_compat_reports_log_and_notify(8, time(), 'html', 'reportit', 3, 'Subject', $raw, $out, $html, $text, $attachments, ['X-Test' => '1']);
 	}
 
 	it('mails the recipients and a notification list, and logs the output', function () {
@@ -517,9 +517,24 @@ describe('notifying and logging a report', function () {
 	});
 
 	it('does nothing for a report no longer queued', function () {
-		reportit_test_notify();
+		expect(reportit_test_notify())->toBeNull()
+			->and($GLOBALS['__test_sql_saves'])->toBeEmpty();
+	});
 
-		expect($GLOBALS['__test_sql_saves'])->toBeEmpty();
+	it('says whether the mail server accepted every mail, and logs the output either way', function () {
+		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@x'], 'notification_list' => ['id' => 6]]));
+
+		expect(reportit_test_notify())->toBeTrue();
+
+		$GLOBALS['__test_mailer_error'] = 'SMTP Error: 550 refused';
+
+		$sent = reportit_test_notify();
+
+		unset($GLOBALS['__test_mailer_error']);
+
+		expect($sent)->toBeFalse()
+			->and($GLOBALS['__test_mails'])->toHaveCount(4)
+			->and($GLOBALS['__test_sql_saves'])->toHaveCount(2);
 	});
 });
 

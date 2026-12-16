@@ -219,12 +219,16 @@ function reportit_reports_run(int $id): bool {
  * @param array  $attachments The attachments.
  * @param mixed  $headers     Extra email headers.
  *
- * @return void
+ * @return bool|null True when every mail was accepted, false when one was
+ *                   refused, null when the report is not queued or Cacti
+ *                   does not report the mail result.
  */
 function reportit_reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
-	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): void {
-	reportit_compat_call('reports_log_and_notify', 'reports.php', 'reportit_compat_reports_log_and_notify',
+	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): ?bool {
+	$sent = reportit_compat_call('reports_log_and_notify', 'reports.php', 'reportit_compat_reports_log_and_notify',
 		[$id, $start_time, $report_type, $source, $source_id, $subject, &$raw_data, &$oput_raw, &$oput_html, &$oput_text, $attachments, $headers]);
+
+	return is_bool($sent) ? $sent : null;
 }
 
 /**
@@ -970,18 +974,21 @@ function reportit_compat_reports_run(int $id): bool {
  * @param array  $attachments The attachments.
  * @param mixed  $headers     Extra email headers.
  *
- * @return void
+ * @return bool|null True when every mail was accepted, false when the mail
+ *                   server refused one, null when the report is not queued.
  */
 function reportit_compat_reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
-	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): void {
+	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): ?bool {
 	$report = db_fetch_row_prepared('SELECT *
 		FROM reports_queued
 		WHERE id = ?',
 		[$id]);
 
 	if (!is_array($report) || !cacti_sizeof($report)) {
-		return;
+		return null;
 	}
+
+	$sent = true;
 
 	$from = [
 		'email' => read_config_option('settings_from_email') ?: 'cacti@cacti.net',
@@ -1016,7 +1023,7 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 				continue;
 			}
 
-			mailer($from, $data['to_email'], $data['cc_email'] ?? '', $data['bcc_email'] ?? '', $data['reply_to'] ?? '', $subject, $oput_html, $oput_text, $attachments, $headers);
+			$error = mailer($from, $data['to_email'], $data['cc_email'] ?? '', $data['bcc_email'] ?? '', $data['reply_to'] ?? '', $subject, $oput_html, $oput_text, $attachments, $headers);
 		} elseif ($type == 'notification_list') {
 			$list = isset($data['id']) ? db_fetch_row_prepared('SELECT *
 				FROM plugin_notification_lists
@@ -1035,9 +1042,16 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 				$reply_to = $data['reply_to'] ?? '';
 			}
 
-			mailer($from, $list['emails'], $list['cc_emails'] ?? '', $list['bcc_emails'] ?? '', $reply_to, $subject, $oput_html, $oput_text, $attachments, $headers);
+			$error = mailer($from, $list['emails'], $list['cc_emails'] ?? '', $list['bcc_emails'] ?? '', $reply_to, $subject, $oput_html, $oput_text, $attachments, $headers);
 		} else {
 			cacti_log(sprintf("WARNING: Email Report '%s' not sent!  Unknown notification type '%s' attribute in request", $report['name'], $type), false, 'REPORTS');
+
+			continue;
+		}
+
+		// mailer() logs its error, and returns an empty string once the mail server accepts the message
+		if ($error != '') {
+			$sent = false;
 		}
 	}
 
@@ -1067,6 +1081,8 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 		'sent_id'            => $report['requested_id'],
 		'notification'       => $report['notification'],
 	], 'reports_log');
+
+	return $sent;
 }
 
 /**

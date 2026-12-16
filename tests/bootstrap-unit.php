@@ -502,7 +502,7 @@ if (!function_exists('mailer')) {
 	function mailer($from, $to, $cc, $bcc, $replyto, $subject, $body, $body_text = '', $attachments = [], $headers = [], $html = true) {
 		$GLOBALS['__test_mails'][] = compact('from', 'to', 'cc', 'bcc', 'replyto', 'subject', 'body', 'body_text', 'attachments', 'headers');
 
-		return '';
+		return $GLOBALS['__test_mailer_error'] ?? '';
 	}
 }
 

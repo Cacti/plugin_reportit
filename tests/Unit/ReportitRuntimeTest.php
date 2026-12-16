@@ -159,6 +159,256 @@ describe('storing the report results', function () {
 	});
 });
 
+describe('retrying a report whose mail failed', function () {
+	beforeEach(function () {
+		$GLOBALS['__test_db_calls']  = [];
+		$GLOBALS['__test_cacti_log'] = [];
+	});
+
+	function reportit_test_retry_writes(): array {
+		return array_values(array_map(fn ($call) => [preg_replace('/\s+/', ' ', $call['sql']), $call['params']],
+			array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared')));
+	}
+
+	it('sends a retry under the report lock, drops a cleared or replaced one and defers one that finds the report running', function () {
+		if (!function_exists('register_process_start')) {
+			function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 300) {
+				$GLOBALS['__test_locks'][] = "lock $tasktype $taskname $taskid";
+
+				return $GLOBALS['__test_lock_free'];
+			}
+
+			function unregister_process($tasktype, $taskname, $taskid = 0, $pid = -1) {
+				$GLOBALS['__test_locks'][] = "unlock $tasktype $taskname $taskid";
+
+				return true;
+			}
+		}
+
+		if (!defined('CACTI_VERSION')) {
+			define('CACTI_VERSION', '1.2.32');
+		}
+
+		$saved = $GLOBALS['config']['cacti_version'];
+
+		$GLOBALS['config']['cacti_version'] = '1.2.32';
+		$GLOBALS['__test_sql_saves']        = [];
+		$GLOBALS['__test_locks']            = [];
+		$GLOBALS['__test_lock_free']        = true;
+
+		$retries    = 0;
+		$started    = '2026-12-16 06:00:00';
+		$generation = strtotime($started);
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retries, &$started) {
+			if (strpos($sql, 'user_auth') !== false) {
+				return [];
+			}
+
+			if (strpos($sql, 'SELECT retry_count, last_started') !== false) {
+				return ['retry_count' => $retries, 'last_started' => $started];
+			}
+
+			if (strpos($sql, 'reports_queued') !== false) {
+				return ['name' => 'Traffic', 'notification' => '', 'request_type' => 1, 'requested_by' => 'system', 'requested_id' => -1];
+			}
+
+			return ['id' => 3, 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None'];
+		};
+
+		ob_start();
+		$cleared = reportit_send_retry(3, 8, time(), $generation);
+
+		$retries = 2;
+
+		$sent = reportit_send_retry(3, 8, time(), $generation);
+
+		// a newer run that failed as well has its own retries
+		$started = '2026-12-17 06:00:00';
+
+		$replaced = reportit_send_retry(3, 8, time(), $generation);
+
+		// a save between reading the retry and claiming it
+		$started = '2026-12-16 06:00:00';
+
+		$GLOBALS['__test_db_affected_rows'] = 0;
+
+		$raced = reportit_send_retry(3, 8, time(), $generation);
+
+		unset($GLOBALS['__test_db_affected_rows']);
+		ob_end_clean();
+
+		$GLOBALS['__test_lock_free'] = false;
+		$GLOBALS['__test_db_calls']  = [];
+
+		$deferred = reportit_send_retry(3, 8, time(), $generation);
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = null;
+		$GLOBALS['config']['cacti_version']      = $saved;
+
+		$writes = reportit_test_retry_writes();
+
+		expect([$cleared, $sent, $replaced, $raced, $deferred])->toBe([false, true, false, false, false])
+			->and($GLOBALS['__test_locks'])->toBe([
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3',
+			])
+			->and(array_column($GLOBALS['__test_sql_saves'], 'table'))->toBe(['reports_log'])
+			->and($writes)->toBe([[
+				'UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ? AND retry_count > 0 AND retry_time = 0 AND last_started = ?',
+				[$writes[0][1][0], 3, '2026-12-16 06:00:00'],
+			]]);
+	});
+
+	it('reads the generation of a report from the start of its last calculation', function () {
+		expect(reportit_run_generation(['last_started' => '2026-12-16 06:00:00']))->toBe(strtotime('2026-12-16 06:00:00'))
+			->and(reportit_run_generation(['last_started' => '0000-00-00 00:00:00']))->toBe(0)
+			->and(reportit_run_generation([]))->toBe(0);
+	});
+
+	it('tries three more times, after 5, 15 and 45 minutes, and then waits for the next run', function () {
+		$now    = 1700000000;
+		$report = ['id' => 3, 'name' => 'Traffic', 'next_start' => date('Y-m-d H:i:s', $now + 86400)];
+
+		foreach ([0, 1, 2, 3] as $retries) {
+			reportit_plan_retry($report + ['retry_count' => $retries], $now);
+		}
+
+		$plan  = 'UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ? AND retry_time = ?';
+		$clear = 'UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?';
+
+		expect(reportit_test_retry_writes())->toBe([
+			[$plan, [1, $now + 300, 3, REPORTIT_RETRY_SENDING]],
+			[$plan, [2, $now + 900, 3, REPORTIT_RETRY_SENDING]],
+			[$plan, [3, $now + 2700, 3, REPORTIT_RETRY_SENDING]],
+			[$clear, [3]],
+		])
+			->and($GLOBALS['__test_cacti_log'][0])->toBe("NOTE: ReportIt Report 'Traffic' was not sent. Retry 1 of 3 is due at " . date('Y-m-d H:i:s', $now + 300) . '.')
+			->and($GLOBALS['__test_cacti_log'][3])->toBe("WARNING: ReportIt Report 'Traffic' was not sent. Attempts: 4. Its next run is due at " . date('Y-m-d H:i:s', $now + 86400) . '.');
+	});
+
+	it('waits for the next run when it comes before the retry', function () {
+		$now = 1700000000;
+
+		reportit_plan_retry(['id' => 3, 'name' => 'Traffic', 'retry_count' => 1, 'next_start' => date('Y-m-d H:i:s', $now + 600)], $now);
+
+		expect(reportit_test_retry_writes())->toBe([['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [3]]])
+			->and($GLOBALS['__test_cacti_log'][0])->toContain('Attempts: 2.');
+	});
+
+	it('retries a report without a next run', function () {
+		reportit_plan_retry(['id' => 3, 'name' => 'Traffic', 'retry_count' => 0, 'next_start' => '0000-00-00 00:00:00'], 1700000000);
+
+		expect(reportit_test_retry_writes()[0][1])->toBe([1, 1700000300, 3, REPORTIT_RETRY_SENDING]);
+	});
+
+	it('plans no retry for a report that was saved while its mail was sent', function () {
+		$GLOBALS['__test_db_affected_rows'] = 0;
+
+		reportit_plan_retry(['id' => 3, 'name' => 'Traffic', 'retry_count' => 1, 'next_start' => '0000-00-00 00:00:00'], 1700000000);
+
+		unset($GLOBALS['__test_db_affected_rows']);
+
+		expect($GLOBALS['__test_cacti_log'])->toBe(["NOTE: ReportIt Report 'Traffic' was not sent, and was changed while it was sent, so no retry is planned."]);
+	});
+
+	it('does not see a report whose mail is being sent as a due retry', function () {
+		expect(reportit_retry_is_due(['retry_time' => REPORTIT_RETRY_SENDING], 1700000000))->toBeFalse()
+			->and(reportit_retry_is_due(['retry_time' => 1699999999], 1700000000))->toBeTrue()
+			->and(reportit_retry_is_due(['retry_time' => 0], 1700000000))->toBeFalse();
+	});
+
+	it('plans a retry when the mail server refuses the report, and starts over once it is sent', function () {
+		if (!defined('CACTI_VERSION')) {
+			define('CACTI_VERSION', '1.2.32');
+		}
+
+		$saved = $GLOBALS['config']['cacti_version'];
+
+		$GLOBALS['config']['cacti_version'] = '1.2.32';
+
+		$retry_count = 0;
+		$queued      = true;
+		$no_data     = false;
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retry_count, &$queued, &$no_data) {
+			if (strpos($sql, 'user_auth') !== false || ($no_data && strpos($sql, 'template_name') !== false)) {
+				return [];
+			}
+
+			if (strpos($sql, 'reports_queued') !== false) {
+				return $queued && $params === [8] ? ['name' => 'Traffic', 'notification' => json_encode(['email' => ['to_email' => 'a@x']]), 'request_type' => 1, 'requested_by' => 'system', 'requested_id' => -1] : [];
+			}
+
+			return ['id' => 3, 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None', 'retry_count' => $retry_count, 'next_start' => date('Y-m-d H:i:s', time() + 86400)];
+		};
+
+		$GLOBALS['__test_mailer_error'] = 'SMTP Error: 550 refused';
+
+		ob_start();
+		reportit_prepare_store_report_results(3, 8, time());
+
+		unset($GLOBALS['__test_mailer_error']);
+
+		$refused = reportit_test_retry_writes();
+
+		// a run that is not queued has no retry to plan or forget
+		$GLOBALS['__test_db_calls'] = [];
+
+		reportit_prepare_store_report_results(3, 0, time());
+
+		$manual = reportit_test_retry_writes();
+
+		// a queued run whose mail result is not known only drops its mark
+		$GLOBALS['__test_db_calls'] = [];
+
+		$queued = false;
+
+		reportit_prepare_store_report_results(3, 8, time());
+
+		$unknown = reportit_test_retry_writes();
+
+		// a queued run without data to send drops its mark as well
+		$GLOBALS['__test_db_calls'] = [];
+
+		$queued  = true;
+		$no_data = true;
+
+		$export_failed = reportit_prepare_store_report_results(3, 8, time());
+
+		$empty = reportit_test_retry_writes();
+
+		$GLOBALS['__test_db_calls'] = [];
+
+		$no_data     = false;
+		$retry_count = 2;
+
+		reportit_prepare_store_report_results(3, 8, time());
+		ob_end_clean();
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = null;
+		$GLOBALS['config']['cacti_version']      = $saved;
+
+		$mark   = 'UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ? AND retry_count = ? AND retry_time <> ?';
+		$unmark = ['UPDATE plugin_reportit_reports SET retry_time = 0 WHERE id = ? AND retry_time = ?', [3, REPORTIT_RETRY_SENDING]];
+
+		expect($refused[0])->toBe([$mark, [REPORTIT_RETRY_SENDING, 3, 0, REPORTIT_RETRY_SENDING]])
+			->and($refused[1][0])->toBe('UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ? AND retry_time = ?')
+			->and($refused[1][1][0])->toBe(1)
+			->and($manual)->toBeEmpty()
+			->and($unknown)->toBe([$refused[0], $unmark])
+			->and($export_failed)->toBe('Export Failed')
+			->and($empty)->toBe([$refused[0], $unmark])
+			->and(reportit_test_retry_writes())->toBe([
+				[$mark, [REPORTIT_RETRY_SENDING, 3, 2, REPORTIT_RETRY_SENDING]],
+				['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [3]],
+			]);
+	});
+});
+
 describe('report and template states', function () {
 	afterEach(function () {
 		$GLOBALS['__test_db_fetch_cell_prepared'] = null;

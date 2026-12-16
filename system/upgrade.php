@@ -613,6 +613,19 @@ function reportit_system_upgrade(string $old_version): void {
 
 		reportit_upgrade_realms();
 	}
+
+	if (cacti_version_compare($old_version, '4.0.2', '<')) {
+		// the attempts to send a scheduled report again after its mail failed, and the time of the next one
+		if (!db_column_exists('plugin_reportit_reports', 'retry_count')) {
+			db_execute("ALTER TABLE plugin_reportit_reports
+				ADD COLUMN `retry_count` tinyint(3) unsigned NOT NULL default '0' AFTER last_status");
+		}
+
+		if (!db_column_exists('plugin_reportit_reports', 'retry_time')) {
+			db_execute("ALTER TABLE plugin_reportit_reports
+				ADD COLUMN `retry_time` bigint(20) unsigned NOT NULL default '0' AFTER retry_count");
+		}
+	}
 }
 
 /**
