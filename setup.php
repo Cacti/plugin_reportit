@@ -925,10 +925,12 @@ function reportit_poller_bottom(): void {
 
 				// keep the count for the next plan; a retry that could not be queued stays due
 				if ($queue_id > 0) {
+					// a worker that already started owns retry_time
 					db_execute_prepared('UPDATE plugin_reportit_reports
 						SET retry_time = 0
-						WHERE id = ?',
-						[$report['id']]);
+						WHERE id = ?
+						AND retry_time = ?',
+						[$report['id'], $report['retry_time']]);
 
 					$queued[] = $queue_id;
 				}

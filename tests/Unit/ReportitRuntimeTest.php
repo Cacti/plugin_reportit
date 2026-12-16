@@ -227,6 +227,15 @@ describe('retrying a report whose mail failed', function () {
 		$started = '2026-12-17 06:00:00';
 
 		$replaced = reportit_send_retry(3, 8, time(), $generation);
+
+		// a save between reading the retry and claiming it
+		$started = '2026-12-16 06:00:00';
+
+		$GLOBALS['__test_db_affected_rows'] = 0;
+
+		$raced = reportit_send_retry(3, 8, time(), $generation);
+
+		unset($GLOBALS['__test_db_affected_rows']);
 		ob_end_clean();
 
 		$GLOBALS['__test_lock_free'] = false;
@@ -239,17 +248,19 @@ describe('retrying a report whose mail failed', function () {
 
 		$writes = reportit_test_retry_writes();
 
-		expect([$cleared, $sent, $replaced, $deferred])->toBe([false, true, false, false])
+		expect([$cleared, $sent, $replaced, $raced, $deferred])->toBe([false, true, false, false, false])
 			->and($GLOBALS['__test_locks'])->toBe([
+				'lock reportit report 3', 'unlock reportit report 3',
 				'lock reportit report 3', 'unlock reportit report 3',
 				'lock reportit report 3', 'unlock reportit report 3',
 				'lock reportit report 3', 'unlock reportit report 3',
 				'lock reportit report 3',
 			])
 			->and(array_column($GLOBALS['__test_sql_saves'], 'table'))->toBe(['reports_log'])
-			->and($writes)->toHaveCount(1)
-			->and($writes[0][0])->toBe('UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ? AND retry_count > 0')
-			->and($writes[0][1][1])->toBe(3);
+			->and($writes)->toBe([[
+				'UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ? AND retry_count > 0 AND retry_time = 0 AND last_started = ?',
+				[$writes[0][1][0], 3, '2026-12-16 06:00:00'],
+			]]);
 	});
 
 	it('reads the generation of a report from the start of its last calculation', function () {
@@ -321,9 +332,10 @@ describe('retrying a report whose mail failed', function () {
 
 		$retry_count = 0;
 		$queued      = true;
+		$no_data     = false;
 
-		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retry_count, &$queued) {
-			if (strpos($sql, 'user_auth') !== false) {
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retry_count, &$queued, &$no_data) {
+			if (strpos($sql, 'user_auth') !== false || ($no_data && strpos($sql, 'template_name') !== false)) {
 				return [];
 			}
 
@@ -359,9 +371,19 @@ describe('retrying a report whose mail failed', function () {
 
 		$unknown = reportit_test_retry_writes();
 
+		// a queued run without data to send drops its mark as well
 		$GLOBALS['__test_db_calls'] = [];
 
-		$queued      = true;
+		$queued  = true;
+		$no_data = true;
+
+		$export_failed = reportit_prepare_store_report_results(3, 8, time());
+
+		$empty = reportit_test_retry_writes();
+
+		$GLOBALS['__test_db_calls'] = [];
+
+		$no_data     = false;
 		$retry_count = 2;
 
 		reportit_prepare_store_report_results(3, 8, time());
@@ -370,14 +392,20 @@ describe('retrying a report whose mail failed', function () {
 		$GLOBALS['__test_db_fetch_row_prepared'] = null;
 		$GLOBALS['config']['cacti_version']      = $saved;
 
-		$mark = ['UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ?', [REPORTIT_RETRY_SENDING, 3]];
+		$mark   = 'UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ? AND retry_count = ? AND retry_time <> ?';
+		$unmark = ['UPDATE plugin_reportit_reports SET retry_time = 0 WHERE id = ? AND retry_time = ?', [3, REPORTIT_RETRY_SENDING]];
 
-		expect($refused[0])->toBe($mark)
+		expect($refused[0])->toBe([$mark, [REPORTIT_RETRY_SENDING, 3, 0, REPORTIT_RETRY_SENDING]])
 			->and($refused[1][0])->toBe('UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ? AND retry_time = ?')
 			->and($refused[1][1][0])->toBe(1)
 			->and($manual)->toBeEmpty()
-			->and($unknown)->toBe([$mark, ['UPDATE plugin_reportit_reports SET retry_time = 0 WHERE id = ? AND retry_time = ?', [3, REPORTIT_RETRY_SENDING]]])
-			->and(reportit_test_retry_writes())->toBe([$mark, ['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [3]]]);
+			->and($unknown)->toBe([$refused[0], $unmark])
+			->and($export_failed)->toBe('Export Failed')
+			->and($empty)->toBe([$refused[0], $unmark])
+			->and(reportit_test_retry_writes())->toBe([
+				[$mark, [REPORTIT_RETRY_SENDING, 3, 2, REPORTIT_RETRY_SENDING]],
+				['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [3]],
+			]);
 	});
 });
 
