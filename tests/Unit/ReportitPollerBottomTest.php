@@ -202,11 +202,34 @@ describe('reportit_poller_bottom scheduling', function () {
 		$GLOBALS['config']['cacti_version'] = $saved;
 
 		$writes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'retry_') !== false));
+		$rows   = array_column($GLOBALS['__test_sql_saves'], 'row');
 
-		expect(array_column(array_column($GLOBALS['__test_sql_saves'], 'row'), 'source_id'))->toBe([3, 5])
+		expect(array_column($rows, 'source_id'))->toBe([3, 5])
+			->and($rows[0]['run_command'])->toEndWith('/plugins/reportit/poller_reportit.php --retry')
+			->and($rows[1]['run_command'])->toEndWith('/plugins/reportit/poller_reportit.php')
 			->and(array_map(fn ($call) => [preg_replace('/\s+/', ' ', $call['sql']), $call['params']], $writes))->toBe([
 				['UPDATE plugin_reportit_reports SET retry_time = 0 WHERE id = ?', [3]],
 				['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [5]],
 			]);
+	});
+
+	it('keeps a retry due when it could not be queued', function () {
+		$saved = $GLOBALS['config']['cacti_version'];
+
+		$GLOBALS['config']['cacti_version'] = '1.2.32';
+		$GLOBALS['__test_sql_save_return']  = 0;
+
+		$GLOBALS['__test_db_fetch_assoc'] = fn ($sql) => strpos($sql, 'plugin_reportit_reports') === false ? [] : [[
+			'id'         => 3, 'name' => 'Retry', 'sched_type' => 2, 'recur_every' => 1, 'start_at' => '2020-01-01 00:00:00', 'notify_list' => 0, 'email' => 'a@x', 'bcc' => '',
+			'next_start' => date('Y-m-d H:i:s', time() + 86400), 'retry_count' => 1, 'retry_time' => time() - 1,
+		]];
+
+		reportit_poller_bottom();
+
+		unset($GLOBALS['__test_sql_save_return']);
+
+		$GLOBALS['config']['cacti_version'] = $saved;
+
+		expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'retry_') !== false))->toBeEmpty();
 	});
 });

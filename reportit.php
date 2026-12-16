@@ -817,6 +817,8 @@ function form_save(): void {
 				$report_data['email_format']  = $post['email_format'];
 				$report_data['email']         = $post['email'];
 				$report_data['bcc']           = $post['bcc'];
+				$report_data['retry_count']   = 0;
+				$report_data['retry_time']    = 0;
 
 				// save settings
 				sql_save($report_data, 'plugin_reportit_reports');
@@ -863,6 +865,12 @@ function form_save(): void {
 						}
 					}
 				}
+
+				// changed recipients get a fresh set of retries
+				db_execute_prepared('UPDATE plugin_reportit_reports
+					SET retry_count = 0, retry_time = 0
+					WHERE id = ?',
+					[$id]);
 			}
 
 			break;

@@ -921,13 +921,17 @@ function reportit_poller_bottom(): void {
 			} elseif (reportit_retry_is_due($report, $now)) {
 				reports_log(sprintf('Reports retrying report: %s, attempt %d', $report['name'], (int) $report['retry_count'] + 1), true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
 
-				// keep the count for the next plan, and queue the retry only once
-				db_execute_prepared('UPDATE plugin_reportit_reports
-					SET retry_time = 0
-					WHERE id = ?',
-					[$report['id']]);
+				$queue_id = reportit_schedule_report($report, true);
 
-				$queued[] = reportit_schedule_report($report);
+				// keep the count for the next plan; a retry that could not be queued stays due
+				if ($queue_id > 0) {
+					db_execute_prepared('UPDATE plugin_reportit_reports
+						SET retry_time = 0
+						WHERE id = ?',
+						[$report['id']]);
+
+					$queued[] = $queue_id;
+				}
 			}
 		}
 	}
@@ -957,15 +961,17 @@ function reportit_poller_bottom(): void {
  *
  * @param array $report Reference, the plugin_reportit_reports row to
  *                      schedule.
+ * @param bool  $retry  True to send the results of the failed run again
+ *                      instead of calculating the report.
  *
  * @return mixed The queued report's tracking info (used by the caller
  *               to know a report was queued).
  */
-function reportit_schedule_report(&$report) {
+function reportit_schedule_report(&$report, bool $retry = false) {
 	require_once(CACTI_PATH_BASE . '/plugins/reportit/lib/funct_runtime.php');
 
 	$command  = read_config_option('path_php_binary');
-	$command .= ' ' . CACTI_PATH_BASE . '/plugins/reportit/poller_reportit.php';
+	$command .= ' ' . CACTI_PATH_BASE . '/plugins/reportit/poller_reportit.php' . ($retry ? ' --retry' : '');
 
 	$id     = $report['id'];
 	$name   = $report['name'];
