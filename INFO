@@ -21,7 +21,7 @@
 
 [info]
 name = reportit
-version = 4.0.2
+version = 4.1
 longname = Reporting tool for Cacti
 author = The Cacti Group
 email = reportit@outlook.com

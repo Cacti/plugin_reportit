@@ -1,22 +1,20 @@
 # ChangeLog
 
---- develop ---
+--- 4.1 ---
 
-* issue: Send a scheduled report again when the mail server refuses its mail, as Cacti 1.2.32 does for its own reports (Cacti/cacti#9902): it is tried three more times, after 5, 15 and 45 minutes, with the results of the run whose mail failed, so a sliding report still delivers the period it was run for, and then waits for its next scheduled run, which also comes first when it is due before a retry; saving a report or its email settings, adding recipients, enabling, duplicating or running a report starts over. Cacti 1.3 does not say whether a mail was sent, so there a refused mail still waits for the next run
-* security: Check the text of a metric formula again right before it is calculated, so only numbers, operators, brackets, commas and the formula functions are ever calculated; a formula that is refused or cannot be calculated, such as a division by zero, has no result instead of ending the report run, and the run logs one message per metric that names the report and the reason
-* security: Read a metric formula name by name when it is checked, so it can only hold whole allowed names, and a name without parameters cannot be followed by a parenthesis
-* issue: Replace every use of a name in a metric formula once and as a whole, so `AVG*AVG` is calculated, the variable `nan` no longer changes other names that hold it, and one data source name can be the start of another
-* issue: Put negative values in a metric formula in brackets, so `f_max-f_min` is calculated when `f_min` is negative
-* issue: Calculate `f_sd`, which always ended with an error, and `f_xth(100)`
-* issue: Give no result to a metric that uses one that could not be calculated
-* issue: Show a metric without a result as NA on the report page, where it ended with an error, in its summary rows and in every export, and show a result of 0 as 0 instead of NA
-* issue: Show the report page without a summary row when the summary asked for does not exist, where it ended with an error
-* issue: Refuse `NAN`, `INF`, `NULL` and the names of the plugin's variables as the abbreviation of a new or imported metric, as they already have a meaning in a formula
-* issue: Remove `f_nan` and `f_mode` from the formula help, as they were never calculated
-* security: Remove the code that read and wrote report archives: its folder setting no longer exists, so the report graph link could look for an archive in the root folder of the file system. Archives written by earlier versions are left where they are
-* feature: Remove the bundled PclZip library, which only the report archives used
+* security#192: Remove the code that read and wrote report archives and the bundled PclZip library it used: its folder setting no longer exists, so the report graph link could look for an archive in the root folder of the file system. Archives written by earlier versions are left where they are
+* security#193: Check the text of a metric formula again right before it is calculated, so only numbers, operators, brackets, commas and the formula functions are ever calculated; a formula that is refused or cannot be calculated, such as a division by zero, has no result instead of ending the report run, and the run logs one message per metric that names the report and the reason
+* security#193: Read a metric formula name by name when it is checked, so it can only hold whole allowed names, and a name without parameters cannot be followed by a parenthesis
 * issue#189: Show a validation error when a dropdown variable has a blank or nonnumeric bound instead of failing during the step calculation
-* feature: Remove the unused plugin-local `composer.json`, whose `php >= 8.3` contradicted the PHP 8.1 minimum in `INFO`; CI installs its test tools into Cacti's own Composer tree, and the README now states the PHP requirement from `INFO`
+* issue#193: Replace every use of a name in a metric formula once and as a whole, so `AVG*AVG` is calculated, the variable `nan` no longer changes other names that hold it, and one data source name can be the start of another
+* issue#193: Put negative values in a metric formula in brackets, so `f_max-f_min` is calculated when `f_min` is negative
+* issue#193: Calculate `f_sd`, which always ended with an error, and `f_xth(100)`
+* issue#193: Give no result to a metric that uses one that could not be calculated
+* issue#193: Show a metric without a result as NA on the report page, where it ended with an error, in its summary rows and in every export, and show a result of 0 as 0 instead of NA
+* issue#193: Show the report page without a summary row when the summary asked for does not exist, where it ended with an error
+* issue#193: Refuse `NAN`, `INF`, `NULL` and the names of the plugin's variables as the abbreviation of a new or imported metric, as they already have a meaning in a formula
+* issue#193: Remove `f_nan` and `f_mode` from the formula help, as they were never calculated
+* issue#194: Send a scheduled report again when the mail server refuses its mail, as Cacti 1.2.32 does for its own reports (Cacti/cacti#9902): it is tried three more times, after 5, 15 and 45 minutes, with the results of the run whose mail failed, so a sliding report still delivers the period it was run for, and then waits for its next scheduled run, which also comes first when it is due before a retry; saving a report or its email settings, adding recipients, enabling, duplicating or running a report starts over. Cacti 1.3 does not say whether a mail was sent, so there a refused mail still waits for the next run
 
 --- 4.0.1 ---
 
