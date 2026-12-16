@@ -570,6 +570,12 @@ function remove_recipient(): void {
 		AND report_id = ?',
 		[get_request_var('rec'), get_request_var('id')]);
 
+	// a pending retry would mail the recipients it was queued with
+	db_execute_prepared('UPDATE plugin_reportit_reports
+		SET retry_count = 0, retry_time = 0
+		WHERE id = ?',
+		[get_request_var('id')]);
+
 	header('Location: reportit.php?action=report_edit&id=' . get_request_var('id') . '&tab=email');
 	exit;
 }

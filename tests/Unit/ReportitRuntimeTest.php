@@ -266,13 +266,13 @@ describe('retrying a report whose mail failed', function () {
 			reportit_plan_retry($report + ['retry_count' => $retries], $now);
 		}
 
-		$plan  = 'UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ?';
+		$plan  = 'UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ? AND retry_time = ?';
 		$clear = 'UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?';
 
 		expect(reportit_test_retry_writes())->toBe([
-			[$plan, [1, $now + 300, 3]],
-			[$plan, [2, $now + 900, 3]],
-			[$plan, [3, $now + 2700, 3]],
+			[$plan, [1, $now + 300, 3, REPORTIT_RETRY_SENDING]],
+			[$plan, [2, $now + 900, 3, REPORTIT_RETRY_SENDING]],
+			[$plan, [3, $now + 2700, 3, REPORTIT_RETRY_SENDING]],
 			[$clear, [3]],
 		])
 			->and($GLOBALS['__test_cacti_log'][0])->toBe("NOTE: ReportIt Report 'Traffic' was not sent. Retry 1 of 3 is due at " . date('Y-m-d H:i:s', $now + 300) . '.')
@@ -291,7 +291,23 @@ describe('retrying a report whose mail failed', function () {
 	it('retries a report without a next run', function () {
 		reportit_plan_retry(['id' => 3, 'name' => 'Traffic', 'retry_count' => 0, 'next_start' => '0000-00-00 00:00:00'], 1700000000);
 
-		expect(reportit_test_retry_writes()[0][1])->toBe([1, 1700000300, 3]);
+		expect(reportit_test_retry_writes()[0][1])->toBe([1, 1700000300, 3, REPORTIT_RETRY_SENDING]);
+	});
+
+	it('plans no retry for a report that was saved while its mail was sent', function () {
+		$GLOBALS['__test_db_affected_rows'] = 0;
+
+		reportit_plan_retry(['id' => 3, 'name' => 'Traffic', 'retry_count' => 1, 'next_start' => '0000-00-00 00:00:00'], 1700000000);
+
+		unset($GLOBALS['__test_db_affected_rows']);
+
+		expect($GLOBALS['__test_cacti_log'])->toBe(["NOTE: ReportIt Report 'Traffic' was not sent, and was changed while it was sent, so no retry is planned."]);
+	});
+
+	it('does not see a report whose mail is being sent as a due retry', function () {
+		expect(reportit_retry_is_due(['retry_time' => REPORTIT_RETRY_SENDING], 1700000000))->toBeFalse()
+			->and(reportit_retry_is_due(['retry_time' => 1699999999], 1700000000))->toBeTrue()
+			->and(reportit_retry_is_due(['retry_time' => 0], 1700000000))->toBeFalse();
 	});
 
 	it('plans a retry when the mail server refuses the report, and starts over once it is sent', function () {
@@ -304,14 +320,15 @@ describe('retrying a report whose mail failed', function () {
 		$GLOBALS['config']['cacti_version'] = '1.2.32';
 
 		$retry_count = 0;
+		$queued      = true;
 
-		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retry_count) {
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retry_count, &$queued) {
 			if (strpos($sql, 'user_auth') !== false) {
 				return [];
 			}
 
 			if (strpos($sql, 'reports_queued') !== false) {
-				return ['name' => 'Traffic', 'notification' => json_encode(['email' => ['to_email' => 'a@x']]), 'request_type' => 1, 'requested_by' => 'system', 'requested_id' => -1];
+				return $queued && $params === [8] ? ['name' => 'Traffic', 'notification' => json_encode(['email' => ['to_email' => 'a@x']]), 'request_type' => 1, 'requested_by' => 'system', 'requested_id' => -1] : [];
 			}
 
 			return ['id' => 3, 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None', 'retry_count' => $retry_count, 'next_start' => date('Y-m-d H:i:s', time() + 86400)];
@@ -326,15 +343,25 @@ describe('retrying a report whose mail failed', function () {
 
 		$refused = reportit_test_retry_writes();
 
-		// a report sent without a planned retry has nothing to forget
+		// a run that is not queued has no retry to plan or forget
 		$GLOBALS['__test_db_calls'] = [];
+
+		reportit_prepare_store_report_results(3, 0, time());
+
+		$manual = reportit_test_retry_writes();
+
+		// a queued run whose mail result is not known only drops its mark
+		$GLOBALS['__test_db_calls'] = [];
+
+		$queued = false;
 
 		reportit_prepare_store_report_results(3, 8, time());
 
-		$untouched = reportit_test_retry_writes();
+		$unknown = reportit_test_retry_writes();
 
 		$GLOBALS['__test_db_calls'] = [];
 
+		$queued      = true;
 		$retry_count = 2;
 
 		reportit_prepare_store_report_results(3, 8, time());
@@ -343,10 +370,14 @@ describe('retrying a report whose mail failed', function () {
 		$GLOBALS['__test_db_fetch_row_prepared'] = null;
 		$GLOBALS['config']['cacti_version']      = $saved;
 
-		expect($refused[0][0])->toBe('UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ?')
-			->and($refused[0][1][0])->toBe(1)
-			->and($untouched)->toBeEmpty()
-			->and(reportit_test_retry_writes())->toBe([['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [3]]]);
+		$mark = ['UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ?', [REPORTIT_RETRY_SENDING, 3]];
+
+		expect($refused[0])->toBe($mark)
+			->and($refused[1][0])->toBe('UPDATE plugin_reportit_reports SET retry_count = ?, retry_time = ? WHERE id = ? AND retry_time = ?')
+			->and($refused[1][1][0])->toBe(1)
+			->and($manual)->toBeEmpty()
+			->and($unknown)->toBe([$mark, ['UPDATE plugin_reportit_reports SET retry_time = 0 WHERE id = ? AND retry_time = ?', [3, REPORTIT_RETRY_SENDING]]])
+			->and(reportit_test_retry_writes())->toBe([$mark, ['UPDATE plugin_reportit_reports SET retry_count = 0, retry_time = 0 WHERE id = ?', [3]]]);
 	});
 });
 
