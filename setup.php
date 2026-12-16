@@ -906,9 +906,26 @@ function reportit_poller_bottom(): void {
 	reports_log('Cacti ReportIt Reports reports found: ' . cacti_sizeof($reports), true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
 
 	if (cacti_sizeof($reports)) {
+		require_once(CACTI_PATH_BASE . '/plugins/reportit/lib/funct_runtime.php');
+
 		foreach ($reports as $report) {
 			if (reportit_scheduler_is_time_to_start($report)) {
 				reports_log('Reports processing report: ' . $report['name'], true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
+
+				// a scheduled run starts over, a mail that fails again plans its own retries
+				if (!empty($report['retry_count']) || !empty($report['retry_time'])) {
+					reportit_clear_retry((int) $report['id']);
+				}
+
+				$queued[] = reportit_schedule_report($report);
+			} elseif (reportit_retry_is_due($report, $now)) {
+				reports_log(sprintf('Reports retrying report: %s, attempt %d', $report['name'], (int) $report['retry_count'] + 1), true, 'REPORTS', POLLER_VERBOSITY_MEDIUM);
+
+				// keep the count for the next plan, and queue the retry only once
+				db_execute_prepared('UPDATE plugin_reportit_reports
+					SET retry_time = 0
+					WHERE id = ?',
+					[$report['id']]);
 
 				$queued[] = reportit_schedule_report($report);
 			}

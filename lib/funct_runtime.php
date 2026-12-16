@@ -754,11 +754,83 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 
 	$body_text = $body;
 
-	reportit_reports_log_and_notify($queue_id, (int) $start_time, 'html', 'reportit', $report_id, $subject, $data, $body, $body_html, $body_text, $attachments, $headers);
+	$sent = reportit_reports_log_and_notify($queue_id, (int) $start_time, 'html', 'reportit', $report_id, $subject, $data, $body, $body_html, $body_text, $attachments, $headers);
 
 	if ($filename != '') {
 		unlink($filename);
 	}
 
+	// null means the report was not queued, or Cacti does not say whether its mail was sent
+	if ($sent === true) {
+		if (!empty($report['retry_count']) || !empty($report['retry_time'])) {
+			reportit_clear_retry($report_id);
+		}
+	} elseif ($sent === false) {
+		reportit_plan_retry($report);
+	}
+
 	return '';
+}
+
+/**
+ * Plans when to send a scheduled report again after its mail failed. It is
+ * tried three more times, after 5, 15 and 45 minutes. After that, or when its
+ * next scheduled run comes first, it waits for that run.
+ *
+ * @param array    $report The plugin_reportit_reports row, as it was before
+ *                         the failed attempt.
+ * @param int|null $now    The time of the failed attempt; null for now.
+ *
+ * @return void
+ */
+function reportit_plan_retry(array $report, ?int $now = null): void {
+	$now ??= time();
+
+	$delays  = [300, 900, 2700];
+	$retries = (int) ($report['retry_count'] ?? 0);
+	$next    = strtotime((string) ($report['next_start'] ?? ''));
+	$next    = ($next !== false && $next > $now) ? $next : false;
+	$retry   = isset($delays[$retries]) ? $now + $delays[$retries] : false;
+
+	if ($retry !== false && ($next === false || $retry < $next)) {
+		db_execute_prepared('UPDATE plugin_reportit_reports
+			SET retry_count = ?, retry_time = ?
+			WHERE id = ?',
+			[$retries + 1, $retry, $report['id']]);
+
+		cacti_log(sprintf("NOTE: ReportIt Report '%s' was not sent. Retry %d of %d is due at %s.", $report['name'], $retries + 1, cacti_sizeof($delays), date('Y-m-d H:i:s', $retry)), false, 'REPORTIT');
+	} else {
+		reportit_clear_retry((int) $report['id']);
+
+		cacti_log(sprintf("WARNING: ReportIt Report '%s' was not sent. Attempts: %d. %s", $report['name'], $retries + 1,
+			$next === false ? 'It has no next scheduled run.' : 'Its next run is due at ' . date('Y-m-d H:i:s', $next) . '.'), false, 'REPORTIT');
+	}
+}
+
+/**
+ * Forgets the planned retry of a report, so its next failed mail starts over.
+ *
+ * @param int $report_id The plugin_reportit_reports id.
+ *
+ * @return void
+ */
+function reportit_clear_retry(int $report_id): void {
+	db_execute_prepared('UPDATE plugin_reportit_reports
+		SET retry_count = 0, retry_time = 0
+		WHERE id = ?',
+		[$report_id]);
+}
+
+/**
+ * Whether a report has a planned retry that is due.
+ *
+ * @param array $report The plugin_reportit_reports row.
+ * @param int   $now    The current time.
+ *
+ * @return bool True when the retry is due.
+ */
+function reportit_retry_is_due(array $report, int $now): bool {
+	$retry_time = (int) ($report['retry_time'] ?? 0);
+
+	return $retry_time > 0 && $retry_time <= $now;
 }

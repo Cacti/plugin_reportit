@@ -2,6 +2,7 @@
 
 --- develop ---
 
+* issue: Send a scheduled report again when the mail server refuses its mail, as Cacti 1.2.32 does for its own reports (Cacti/cacti#9902): it is tried three more times, after 5, 15 and 45 minutes, and then waits for its next scheduled run, which also comes first when it is due before a retry; saving, enabling or duplicating a report starts over. Cacti 1.3 does not say whether a mail was sent, so there a refused mail still waits for the next run
 * security: Check the text of a metric formula again right before it is calculated, so only numbers, operators, brackets, commas and the formula functions are ever calculated; a formula that is refused or cannot be calculated, such as a division by zero, has no result instead of ending the report run, and the run logs one message per metric that names the report and the reason
 * security: Read a metric formula name by name when it is checked, so it can only hold whole allowed names, and a name without parameters cannot be followed by a parenthesis
 * issue: Replace every use of a name in a metric formula once and as a whole, so `AVG*AVG` is calculated, the variable `nan` no longer changes other names that hold it, and one data source name can be the start of another

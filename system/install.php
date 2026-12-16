@@ -200,6 +200,8 @@ function reportit_system_install(): void {
 	$data['columns'][] = ['name' => 'last_runtime', 'type' => 'double', 'NULL' => false, 'default' => '0'];
 	$data['columns'][] = ['name' => 'last_started', 'type' => 'timestamp', 'NULL' => false, 'default' => '0000-00-00 00:00:00'];
 	$data['columns'][] = ['name' => 'last_status', 'type' => 'varchar(128)', 'NULL' => false, 'default' => ''];
+	$data['columns'][] = ['name' => 'retry_count', 'unsigned' => true, 'type' => 'tinyint(3)', 'NULL' => false, 'default' => '0'];
+	$data['columns'][] = ['name' => 'retry_time', 'unsigned' => true, 'type' => 'bigint(20)', 'NULL' => false, 'default' => '0'];
 
 	// reportit specific attributes
 	$data['columns'][] = ['name' => 'template_id', 'type' => 'int(11)', 'NULL' => false, 'default' => '0'];

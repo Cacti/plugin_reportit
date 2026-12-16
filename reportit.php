@@ -922,6 +922,9 @@ function form_save(): void {
 
 			$report_data = reportit_scheduler_augment_save($report_data, $post);
 
+			$report_data['retry_count']      = 0;
+			$report_data['retry_time']       = 0;
+
 			// Now we've to keep our variables
 			$vars     = [];
 			$rvars    = [];
