@@ -189,7 +189,7 @@ describe('reportit_poller_bottom scheduling', function () {
 			}
 
 			return [
-				$report + ['id' => 3, 'name' => 'Retry', 'next_start' => date('Y-m-d H:i:s', time() + 86400), 'retry_time' => time() - 1],
+				$report + ['id' => 3, 'name' => 'Retry', 'next_start' => date('Y-m-d H:i:s', time() + 86400), 'retry_time' => time() - 1, 'last_started' => '2026-12-16 06:00:00'],
 				$report + ['id' => 4, 'name' => 'Waiting', 'next_start' => date('Y-m-d H:i:s', time() + 86400), 'retry_time' => time() + 600],
 				$report + ['id' => 5, 'name' => 'Scheduled', 'next_start' => '2020-01-02 00:00:00', 'retry_time' => time() + 600],
 			];
@@ -205,7 +205,7 @@ describe('reportit_poller_bottom scheduling', function () {
 		$rows   = array_column($GLOBALS['__test_sql_saves'], 'row');
 
 		expect(array_column($rows, 'source_id'))->toBe([3, 5])
-			->and($rows[0]['run_command'])->toEndWith('/plugins/reportit/poller_reportit.php --retry')
+			->and($rows[0]['run_command'])->toEndWith('/plugins/reportit/poller_reportit.php --retry=' . strtotime('2026-12-16 06:00:00'))
 			->and($rows[1]['run_command'])->toEndWith('/plugins/reportit/poller_reportit.php')
 			->and(array_map(fn ($call) => [preg_replace('/\s+/', ' ', $call['sql']), $call['params']], $writes))->toBe([
 				['UPDATE plugin_reportit_reports SET retry_time = 0 WHERE id = ?', [3]],

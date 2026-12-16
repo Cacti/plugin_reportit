@@ -170,7 +170,7 @@ describe('retrying a report whose mail failed', function () {
 			array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared')));
 	}
 
-	it('sends a retry under the report lock, drops a cleared one and defers one that finds the report running', function () {
+	it('sends a retry under the report lock, drops a cleared or replaced one and defers one that finds the report running', function () {
 		if (!function_exists('register_process_start')) {
 			function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 300) {
 				$GLOBALS['__test_locks'][] = "lock $tasktype $taskname $taskid";
@@ -196,15 +196,17 @@ describe('retrying a report whose mail failed', function () {
 		$GLOBALS['__test_locks']            = [];
 		$GLOBALS['__test_lock_free']        = true;
 
-		$retries = 0;
+		$retries    = 0;
+		$started    = '2026-12-16 06:00:00';
+		$generation = strtotime($started);
 
-		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) use (&$retries) {
-			return strpos($sql, 'SELECT retry_count') !== false ? $retries : '';
-		};
-
-		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) {
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use (&$retries, &$started) {
 			if (strpos($sql, 'user_auth') !== false) {
 				return [];
+			}
+
+			if (strpos($sql, 'SELECT retry_count, last_started') !== false) {
+				return ['retry_count' => $retries, 'last_started' => $started];
 			}
 
 			if (strpos($sql, 'reports_queued') !== false) {
@@ -215,32 +217,45 @@ describe('retrying a report whose mail failed', function () {
 		};
 
 		ob_start();
-		$dropped = reportit_send_retry(3, 8, time());
+		$cleared = reportit_send_retry(3, 8, time(), $generation);
 
 		$retries = 2;
 
-		$sent = reportit_send_retry(3, 8, time());
+		$sent = reportit_send_retry(3, 8, time(), $generation);
+
+		// a newer run that failed as well has its own retries
+		$started = '2026-12-17 06:00:00';
+
+		$replaced = reportit_send_retry(3, 8, time(), $generation);
 		ob_end_clean();
 
 		$GLOBALS['__test_lock_free'] = false;
 		$GLOBALS['__test_db_calls']  = [];
 
-		$deferred = reportit_send_retry(3, 8, time());
+		$deferred = reportit_send_retry(3, 8, time(), $generation);
 
-		$GLOBALS['__test_db_fetch_row_prepared']  = null;
-		$GLOBALS['__test_db_fetch_cell_prepared'] = null;
-		$GLOBALS['config']['cacti_version']       = $saved;
+		$GLOBALS['__test_db_fetch_row_prepared'] = null;
+		$GLOBALS['config']['cacti_version']      = $saved;
 
 		$writes = reportit_test_retry_writes();
 
-		expect($dropped)->toBeFalse()
-			->and($sent)->toBeTrue()
-			->and($deferred)->toBeFalse()
-			->and($GLOBALS['__test_locks'])->toBe(['lock reportit report 3', 'unlock reportit report 3', 'lock reportit report 3', 'unlock reportit report 3', 'lock reportit report 3'])
+		expect([$cleared, $sent, $replaced, $deferred])->toBe([false, true, false, false])
+			->and($GLOBALS['__test_locks'])->toBe([
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3', 'unlock reportit report 3',
+				'lock reportit report 3',
+			])
 			->and(array_column($GLOBALS['__test_sql_saves'], 'table'))->toBe(['reports_log'])
 			->and($writes)->toHaveCount(1)
 			->and($writes[0][0])->toBe('UPDATE plugin_reportit_reports SET retry_time = ? WHERE id = ? AND retry_count > 0')
 			->and($writes[0][1][1])->toBe(3);
+	});
+
+	it('reads the generation of a report from the start of its last calculation', function () {
+		expect(reportit_run_generation(['last_started' => '2026-12-16 06:00:00']))->toBe(strtotime('2026-12-16 06:00:00'))
+			->and(reportit_run_generation(['last_started' => '0000-00-00 00:00:00']))->toBe(0)
+			->and(reportit_run_generation([]))->toBe(0);
 	});
 
 	it('tries three more times, after 5, 15 and 45 minutes, and then waits for the next run', function () {

@@ -962,7 +962,9 @@ function reportit_poller_bottom(): void {
  * @param array $report Reference, the plugin_reportit_reports row to
  *                      schedule.
  * @param bool  $retry  True to send the results of the failed run again
- *                      instead of calculating the report.
+ *                      instead of calculating the report; the command
+ *                      carries the start of that run, so a retry of
+ *                      results a newer run replaced is dropped.
  *
  * @return mixed The queued report's tracking info (used by the caller
  *               to know a report was queued).
@@ -971,7 +973,11 @@ function reportit_schedule_report(&$report, bool $retry = false) {
 	require_once(CACTI_PATH_BASE . '/plugins/reportit/lib/funct_runtime.php');
 
 	$command  = read_config_option('path_php_binary');
-	$command .= ' ' . CACTI_PATH_BASE . '/plugins/reportit/poller_reportit.php' . ($retry ? ' --retry' : '');
+	$command .= ' ' . CACTI_PATH_BASE . '/plugins/reportit/poller_reportit.php';
+
+	if ($retry) {
+		$command .= ' --retry=' . reportit_run_generation($report);
+	}
 
 	$id     = $report['id'];
 	$name   = $report['name'];

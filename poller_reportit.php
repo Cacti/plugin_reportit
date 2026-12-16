@@ -53,7 +53,7 @@ $email_counter  = 0;
 $export_counter = 0;
 $debug          = false;
 $schedule       = false;
-$retry          = false;
+$retry          = null;
 
 $path = __DIR__;
 
@@ -101,7 +101,7 @@ if (cacti_sizeof($parms)) {
 
 				break;
 			case '--retry':
-				$retry = true;
+				$retry = (int) $value;
 
 				break;
 			case '--verbose':
@@ -162,12 +162,13 @@ if ($schedule == true) {
  * last-run timestamp/duration before exiting. Called from this
  * script's main flow when invoked with a specific '--id' (report id).
  *
- * @param int  $report_id The plugin_reportit_reports id to run.
- * @param int  $queue_id  The queue id this report run belongs to (0 for
- *                        an ad-hoc/manual run).
- * @param bool $retry     True to send the stored results of the run
- *                        whose mail failed again, without calculating
- *                        the report, so the same period is delivered.
+ * @param int      $report_id The plugin_reportit_reports id to run.
+ * @param int      $queue_id  The queue id this report run belongs to (0
+ *                            for an ad-hoc/manual run).
+ * @param int|null $retry     The generation of the stored results to send
+ *                            again, without calculating the report, so
+ *                            the same period is delivered; null to run
+ *                            the report.
  *
  * @return void This function calls exit() and never returns normally.
  *
@@ -180,7 +181,7 @@ if ($schedule == true) {
  *                               performed during this report run, for
  *                               the summary log line.
  */
-function run_report($report_id, $queue_id = 0, bool $retry = false): void {
+function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 	global $run_verb, $email_counter, $export_counter;
 
 	$start      = microtime(true);
@@ -207,8 +208,8 @@ function run_report($report_id, $queue_id = 0, bool $retry = false): void {
 		if (!get_template_status($report['template_id'])) {
 			$report_id = $report['id'];
 
-			if ($retry) {
-				reportit_send_retry((int) $report_id, (int) $queue_id, $start_time);
+			if ($retry !== null) {
+				reportit_send_retry((int) $report_id, (int) $queue_id, $start_time, $retry);
 
 				exit(0);
 			}
@@ -1454,7 +1455,7 @@ function display_help(): void {
 
 	print PHP_EOL;
 
-	print 'usage: poller_reportit.php [ --report-id=N ] [ --queue-id=N ] [ --scheduled ] [ --retry ] [--verbose] [--debug]' . PHP_EOL . PHP_EOL;
+	print 'usage: poller_reportit.php [ --report-id=N ] [ --queue-id=N ] [ --scheduled ] [ --retry=N ] [--verbose] [--debug]' . PHP_EOL . PHP_EOL;
 
 	print 'Cacti\'s ReportIt main poller.  This poller is the launcher for ReportIt reports.' . PHP_EOL . PHP_EOL;
 
@@ -1465,6 +1466,6 @@ function display_help(): void {
 	print 'Optional:' . PHP_EOL;
 	print '  --debug        Provide debug output' . PHP_EOL;
 	print '  --scheduled    Run the scheduled reports' . PHP_EOL;
-	print '  --retry        With --report-id, send the stored results again' . PHP_EOL;
+	print '  --retry=N      With --report-id, send the stored results of run N again' . PHP_EOL;
 	print '  --verbose      Provide verbose output' . PHP_EOL . PHP_EOL;
 }

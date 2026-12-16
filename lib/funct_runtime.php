@@ -773,21 +773,37 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 }
 
 /**
+ * The generation of a report's stored results: when the run that
+ * calculated them started. Every calculation moves it on, a retry does not.
+ *
+ * @param array $report The plugin_reportit_reports row.
+ *
+ * @return int The start of the last calculation, 0 when there was none.
+ */
+function reportit_run_generation(array $report): int {
+	$started = strtotime((string) ($report['last_started'] ?? ''));
+
+	return $started !== false && $started > 0 ? $started : 0;
+}
+
+/**
  * Sends the stored results of a report again for its planned retry, under
  * the report's process lock, so a calculation cannot replace the results
  * while they are sent.
  *
  * A retry whose state was cleared since it was queued, by a save, an enable
- * or a manual run, is dropped. A retry that finds the report running is due
- * again in the next poller cycle.
+ * or a manual run, or whose results a newer run replaced, is dropped. A retry
+ * that finds the report running is due again in the next poller cycle.
  *
  * @param int $report_id  The plugin_reportit_reports id.
  * @param int $queue_id   The queue id of the retry.
  * @param int $start_time When the retry started.
+ * @param int $generation The generation of the results the retry was
+ *                        queued for, see reportit_run_generation().
  *
  * @return bool True when the results were sent again.
  */
-function reportit_send_retry(int $report_id, int $queue_id, int $start_time): bool {
+function reportit_send_retry(int $report_id, int $queue_id, int $start_time, int $generation): bool {
 	if (!register_process_start('reportit', 'report', $report_id, 1800)) {
 		db_execute_prepared('UPDATE plugin_reportit_reports
 			SET retry_time = ?
@@ -800,12 +816,14 @@ function reportit_send_retry(int $report_id, int $queue_id, int $start_time): bo
 		return false;
 	}
 
-	$retries = (int) db_fetch_cell_prepared('SELECT retry_count
+	$report = db_fetch_row_prepared('SELECT retry_count, last_started
 		FROM plugin_reportit_reports
 		WHERE id = ?',
 		[$report_id]);
 
-	if ($retries > 0) {
+	$valid = is_array($report) && (int) ($report['retry_count'] ?? 0) > 0 && reportit_run_generation($report) === $generation;
+
+	if ($valid) {
 		reportit_prepare_store_report_results($report_id, $queue_id, $start_time);
 	} else {
 		cacti_log("NOTE: ReportIt Report $report_id was saved, enabled or run since its retry was queued, so the retry was dropped", false, 'REPORTIT', POLLER_VERBOSITY_MEDIUM);
@@ -813,7 +831,7 @@ function reportit_send_retry(int $report_id, int $queue_id, int $start_time): bo
 
 	unregister_process('reportit', 'report', $report_id);
 
-	return $retries > 0;
+	return $valid;
 }
 
 /**
