@@ -208,7 +208,7 @@ function run_report($report_id, $queue_id = 0, bool $retry = false): void {
 			$report_id = $report['id'];
 
 			if ($retry) {
-				reportit_prepare_store_report_results((int) $report_id, (int) $queue_id, $start_time);
+				reportit_send_retry((int) $report_id, (int) $queue_id, $start_time);
 
 				exit(0);
 			}

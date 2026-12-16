@@ -773,6 +773,50 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 }
 
 /**
+ * Sends the stored results of a report again for its planned retry, under
+ * the report's process lock, so a calculation cannot replace the results
+ * while they are sent.
+ *
+ * A retry whose state was cleared since it was queued, by a save, an enable
+ * or a manual run, is dropped. A retry that finds the report running is due
+ * again in the next poller cycle.
+ *
+ * @param int $report_id  The plugin_reportit_reports id.
+ * @param int $queue_id   The queue id of the retry.
+ * @param int $start_time When the retry started.
+ *
+ * @return bool True when the results were sent again.
+ */
+function reportit_send_retry(int $report_id, int $queue_id, int $start_time): bool {
+	if (!register_process_start('reportit', 'report', $report_id, 1800)) {
+		db_execute_prepared('UPDATE plugin_reportit_reports
+			SET retry_time = ?
+			WHERE id = ?
+			AND retry_count > 0',
+			[time(), $report_id]);
+
+		cacti_log("NOTE: ReportIt Report $report_id is running, so its retry is due again in the next poller cycle", false, 'REPORTIT');
+
+		return false;
+	}
+
+	$retries = (int) db_fetch_cell_prepared('SELECT retry_count
+		FROM plugin_reportit_reports
+		WHERE id = ?',
+		[$report_id]);
+
+	if ($retries > 0) {
+		reportit_prepare_store_report_results($report_id, $queue_id, $start_time);
+	} else {
+		cacti_log("NOTE: ReportIt Report $report_id was saved, enabled or run since its retry was queued, so the retry was dropped", false, 'REPORTIT', POLLER_VERBOSITY_MEDIUM);
+	}
+
+	unregister_process('reportit', 'report', $report_id);
+
+	return $retries > 0;
+}
+
+/**
  * Plans when to send a scheduled report again after its mail failed. It is
  * tried three more times, after 5, 15 and 45 minutes. After that, or when its
  * next scheduled run comes first, it waits for that run.
