@@ -21,9 +21,11 @@
 
 archive/*
 tmp/*
+!tmp/index.php
 exports/*
 *.swp
-locales/po/*.mo
-locales/LC_MESSAGES/*.mo
 .omc/
-locales/po/*.po
+
+# PHPUnit cache and coverage output (phpunit.xml cacheDirectory; coverage/clover.xml)
+/.phpunit.cache/
+/coverage/
