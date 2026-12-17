@@ -556,6 +556,8 @@ function standard(): void {
  * @return void
  */
 function remove_recipient(): void {
+	csrf_require_post();
+
 	// ================= input validation =================
 	get_filter_request_var('id');
 	get_filter_request_var('rec');
@@ -623,6 +625,8 @@ function form_save(): void {
 	global $templates, $timespans, $frequency, $timezone, $shifttime, $shifttime2, $weekday, $format, $add_recipients;
 
 	global $timezone, $shifttime, $shifttime2, $weekday;
+
+	csrf_require_post();
 
 	$owner = [];
 	$post  = $_POST;
@@ -1279,7 +1283,7 @@ function report_edit(): void {
 					print '<td>' . html_escape($recipient['name']) . '</td>';
 					print '<td>' . html_escape($recipient['email']) . '</td>';
 					print '<td class="right">';
-					print '<a class="deletequery fa fa-times" href="reportit.php?action=remove&id=' . get_request_var('id') . '&rec=' . $recipient['id'] . '"></a></td>';
+					print html_recipient_remove_link((int) get_request_var('id'), (int) $recipient['id']) . '</td>';
 					print '</tr>';
 				}
 			} else {
@@ -1673,11 +1677,15 @@ function report_edit(): void {
 
 			$('#add_recipients_x').click(function(e) {
 				e.preventDefault();
-				$.get('reportit.php' +
-					'?tab=email&action=recipient_add&id=' + $('#id').val() +
-					'&report_email_address=' + encodeURI($('#email_address').val()) +
-					'&report_email_recipient=' + encodeURI($('#email_recipient').val()))
-				.done(function(data) {
+				var request = cactiPreparePostRequest('reportit.php', {
+					tab: 'email',
+					action: 'recipient_add',
+					id: $('#id').val(),
+					email_address: $('#email_address').val(),
+					email_recipient: $('#email_recipient').val()
+				});
+
+				$.post(request.url, request.data).done(function(data) {
 					checkForLogout(data);
 					$('#main').empty().hide();
 					$('div[class^="ui-"]').remove();

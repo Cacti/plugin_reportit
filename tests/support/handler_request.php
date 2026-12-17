@@ -90,6 +90,21 @@ $GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $params) use ($report
 	return [];
 };
 
+$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) use ($reportit_handler_spec) {
+	foreach ($reportit_handler_spec['db_fetch_cell_prepared'] as $match => $cell) {
+		if (strpos($sql, $match) !== false) {
+			return $cell;
+		}
+	}
+
+	return '';
+};
+
+// globals the page dispatcher sets before it calls the handler
+foreach ($reportit_handler_spec['globals'] as $name => $value) {
+	$GLOBALS[$name] = $value;
+}
+
 register_shutdown_function(function () {
 	$writes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 		return in_array($call['fn'], ['db_execute', 'db_execute_prepared'], true);

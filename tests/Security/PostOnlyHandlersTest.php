@@ -8,11 +8,11 @@
 */
 
 /*
- * The report and template bulk actions and the template import change state
- * only for a POST, which Cacti's CSRF token check covers; any other method
- * gets the 405 of core's csrf_require_post(). Cacti's include/global.php
- * already refuses action=save and action=remove without a POSTed token, but
- * not these actions. Each handler ends in exit, so it runs in a child process
+ * The report and template bulk actions, the template import and the report
+ * recipient changes act only on a POST, which Cacti's CSRF token check
+ * covers; any other method gets the 405 of core's csrf_require_post().
+ * Cacti's include/global.php already refuses action=save and action=remove
+ * without a POSTed token, but not the other actions. Each handler ends in exit, so it runs in a child process
  * through tests/support/handler_request.php.
  */
 
@@ -28,9 +28,11 @@ function reportit_test_run_handler(array $handler, string $method): array {
 	$result = tempnam(sys_get_temp_dir(), 'reportit-handler-result');
 	$env    = [
 		'REPORTIT_HANDLER_REQUEST' => json_encode(['method' => $method] + $handler + [
-			'session'               => (object) [],
-			'db_fetch_assoc'        => (object) [],
-			'db_fetch_row_prepared' => (object) [],
+			'session'                => (object) [],
+			'db_fetch_assoc'         => (object) [],
+			'db_fetch_row_prepared'  => (object) [],
+			'db_fetch_cell_prepared' => (object) [],
+			'globals'                => (object) [],
 		]),
 		'REPORTIT_HANDLER_RESULT'  => $result,
 	];
@@ -89,6 +91,28 @@ dataset('reportit state changing handlers', [
 		'fields'    => ['action' => 'template_import'],
 		'session'   => ['sess_reportit' => ['report_templates' => '<report_templates></report_templates>']],
 	], [], ['sess_reportit' => []]],
+	'recipient remove' => [[
+		'page'                  => 'reportit.php',
+		'handler'               => 'remove_recipient',
+		'libraries'             => [],
+		'fields'                => ['action' => 'remove', 'id' => '3', 'rec' => '9'],
+		'db_fetch_row_prepared' => ['FROM plugin_reportit_reports' => ['user_id' => '1', 'public' => '']],
+	], [
+		"DELETE FROM plugin_reportit_recipients\n\t\tWHERE id = ?\n\t\tAND report_id = ?",
+		"UPDATE plugin_reportit_reports\n\t\tSET retry_count = 0, retry_time = 0\n\t\tWHERE id = ?",
+	], []],
+	'recipient add' => [[
+		'page'                   => 'reportit.php',
+		'handler'                => 'form_save',
+		'libraries'              => ['lib/funct_shared.php'],
+		'fields'                 => ['action' => 'recipient_add', 'tab' => 'email', 'id' => '3', 'email_address' => 'ops@example.com', 'email_recipient' => 'Ops'],
+		'globals'                => ['add_recipients' => true],
+		'db_fetch_row_prepared'  => ['FROM plugin_reportit_reports' => ['user_id' => '1', 'public' => '']],
+		'db_fetch_cell_prepared' => ['FROM user_auth' => '1'],
+	], [
+		"INSERT INTO plugin_reportit_recipients\n\t\t\t\t\t\t\t\t(report_id, email, name) VALUES (?,?,?)",
+		"UPDATE plugin_reportit_reports\n\t\t\t\t\tSET retry_count = 0, retry_time = 0\n\t\t\t\t\tWHERE id = ?",
+	], []],
 ]);
 
 describe('reportit state changing handlers', function () {
