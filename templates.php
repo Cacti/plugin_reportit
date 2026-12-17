@@ -434,6 +434,8 @@ function template_export(): void {
  * @return void
  */
 function template_import(): void {
+	csrf_require_post();
+
 	header('Location: templates.php?action=template_upload_wizard');
 
 	// ================= input validation =================
@@ -1303,6 +1305,8 @@ function templates_general(int $id): void {
  */
 function form_actions(): void {
 	global $template_actions, $variable_actions, $measurand_actions;
+
+	csrf_require_post();
 
 	// ================= input validation =================
 	get_filter_request_var('drp_action');

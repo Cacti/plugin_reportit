@@ -1944,6 +1944,8 @@ function reportit_items_report_check(): void {
 function form_actions(): void {
 	global $report_actions, $report_states, $rrdlist_actions;
 
+	csrf_require_post();
+
 	// ================= input validation =================
 	get_filter_request_var('drp_action');
 	get_filter_request_var('tab', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(general|presets|admin|email|items)$/']]);

@@ -1,6 +1,7 @@
 # ChangeLog
 
 --- develop ---
+* security: Accept the report and template bulk actions and the template import only as a POST, which Cacti's CSRF token check covers
 
 * issue#196: Show the names of all reports and data items of a ReportIt message in the Cacti log, and link data items to their edit page instead of a page that was removed
 
