@@ -1086,8 +1086,8 @@ function reportit_clog_regex_report($matches): string {
 		$result  = '';
 		$reports = db_fetch_assoc_prepared('SELECT id, name
 			FROM plugin_reportit_reports
-			WHERE id in (?)',
-			[implode(',',$report_ids)]);
+			WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($report_ids), '?')) . ')',
+			$report_ids);
 
 		$reportDescriptions = [];
 
@@ -1108,7 +1108,9 @@ function reportit_clog_regex_report($matches): string {
 /**
  * Regex-match callback resolving one or more data item ids embedded in
  * a clog 'RIDataItem[id,id,...]' token into HTML links (labeled with
- * each item's cached name where known) to its edit page. Called by
+ * each item's cached name where known) to its edit page. A data item
+ * that is in several reports links to the one with the lowest id; one
+ * that is in no report is shown as its id without a link. Called by
  * Cacti's log viewer for each 'RIDataItem[...]' match registered via
  * reportit_clog_regex_array().
  *
@@ -1129,8 +1131,9 @@ function reportit_clog_regex_dataitem($matches): string {
 			FROM plugin_reportit_data_items AS a
 			LEFT JOIN data_template_data AS b
 			ON b.local_data_id = a.id
-			WHERE a.id in (?)',
-			[implode(',',$dataitem_ids)]);
+			WHERE a.id IN (' . implode(',', array_fill(0, cacti_sizeof($dataitem_ids), '?')) . ')
+			ORDER BY a.report_id DESC',
+			$dataitem_ids);
 
 		$dataitemDescriptions = [];
 		$dataitemReports      = [];
@@ -1138,12 +1141,17 @@ function reportit_clog_regex_dataitem($matches): string {
 		if (cacti_sizeof($dataitems)) {
 			foreach ($dataitems as $dataitem) {
 				$dataitemReports[$dataitem['id']]      = $dataitem['report_id'];
-				$dataitemDescriptions[$dataitem['id']] = html_escape($dataitem['description']);
+				$dataitemDescriptions[$dataitem['id']] = html_escape((string) $dataitem['description']);
 			}
 		}
 
 		foreach ($dataitem_ids as $dataitem_id) {
-			$result .= $matches[1] . '<a href=\'' . html_escape(CACTI_PATH_URL . 'plugins/reportit/rrdlist.php?action=rrdlist_edit&id=' . $dataitem_id) . '\'>' . (isset($dataitemDescriptions[$dataitem_id]) ? $dataitemDescriptions[$dataitem_id] : $dataitem_id) . '</a>' . $matches[3];
+			// the edit page needs the report, so an item that is in no report any more has no link
+			if (isset($dataitemReports[$dataitem_id])) {
+				$result .= $matches[1] . '<a href=\'' . html_escape(CACTI_PATH_URL . 'plugins/reportit/reportit.php?action=rrdlist_edit&tab=items&id=' . $dataitem_id . '&report_id=' . $dataitemReports[$dataitem_id]) . '\'>' . ($dataitemDescriptions[$dataitem_id] != '' ? $dataitemDescriptions[$dataitem_id] : $dataitem_id) . '</a>' . $matches[3];
+			} else {
+				$result .= $matches[1] . $dataitem_id . $matches[3];
+			}
 		}
 	}
 

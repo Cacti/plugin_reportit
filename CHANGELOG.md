@@ -1,5 +1,9 @@
 # ChangeLog
 
+--- develop ---
+
+* issue#196: Show the names of all reports and data items of a ReportIt message in the Cacti log, and link data items to their edit page instead of a page that was removed
+
 --- 4.1 ---
 
 * security#192: Remove the code that read and wrote report archives and the bundled PclZip library it used: its folder setting no longer exists, so the report graph link could look for an archive in the root folder of the file system. Archives written by earlier versions are left where they are
