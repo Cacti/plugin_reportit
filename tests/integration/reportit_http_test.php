@@ -340,7 +340,7 @@ function reportit_e2e_client(string $user): ReportitE2eClient {
  * @return array{status: int, output: string, json: array<string, mixed>|null}
  */
 function reportit_e2e_cli(array $args): array {
-	$script = reportit_e2e_config()['cacti'] . '/plugins/reportit/tests/Integration/data_sources_cli.php';
+	$script = reportit_e2e_config()['cacti'] . '/plugins/reportit/tests/integration/data_sources_cli.php';
 	$output = [];
 	$status = 0;
 
