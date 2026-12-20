@@ -7,7 +7,7 @@
 
 /*
  * Unit coverage for lib/const_reports.php field descriptions. Text domain usage
- * is covered for the whole plugin by I18nTextDomainTest.php.
+ * is covered for the whole plugin by i18n_text_domain_test.php.
  */
 
 it('loads report form definitions with corrected description wording', function () {
