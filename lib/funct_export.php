@@ -48,14 +48,11 @@ function export_to_PDF(&$data): void {
  *
  * @return string The rendered CSV text.
  *
- * @global array $search        The list of placeholder tokens replaced
- *                              in each result's description template.
- * @global bool  $run_scheduled Whether this export is running from a
- *                              scheduled/CLI context vs. an interactive
- *                              web request.
+ * @global array $search The list of placeholder tokens replaced
+ *                       in each result's description template.
  */
 function export_to_CSV(&$data): string {
-	global $search, $run_scheduled;
+	global $search;
 
 	$eol          = PHP_EOL;
 	$rows         = '';
