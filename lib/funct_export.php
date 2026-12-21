@@ -80,18 +80,10 @@ function export_to_CSV(&$data): string {
 	$csv_column_s  = read_config_option('reportit_csv_column_s');
 	$csv_decimal_s = read_config_option('reportit_csv_decimal_s');
 
-	// load user settings
-	if ($run_scheduled !== true) {
-		// request via web
-		$no_formatting = 0;
-		$c_sep         = $csv_c_sep[$csv_column_s];
-		$d_sep         = $csv_d_sep[$csv_decimal_s];
-	} else {
-		// request via cli
-		$no_formatting = 0;
-		$c_sep         = $csv_c_sep[$csv_column_s];
-		$d_sep         = $csv_d_sep[$csv_decimal_s];
-	}
+	// load settings; web and scheduled (cli) runs use the same configured separators
+	$no_formatting = 0;
+	$c_sep         = $csv_c_sep[$csv_column_s];
+	$d_sep         = $csv_d_sep[$csv_decimal_s];
 	// plugin version
 	$info = plugin_reportit_version();
 	// form the export header
