@@ -502,7 +502,10 @@ if (!function_exists('mailer')) {
 	function mailer($from, $to, $cc, $bcc, $replyto, $subject, $body, $body_text = '', $attachments = [], $headers = [], $html = true) {
 		$GLOBALS['__test_mails'][] = compact('from', 'to', 'cc', 'bcc', 'replyto', 'subject', 'body', 'body_text', 'attachments', 'headers');
 
-		return $GLOBALS['__test_mailer_error'] ?? '';
+		$error = $GLOBALS['__test_mailer_error'] ?? '';
+
+		// a closure answers for each mail on its own
+		return $error instanceof Closure ? $error($to) : $error;
 	}
 }
 

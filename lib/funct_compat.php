@@ -219,9 +219,11 @@ function reportit_reports_run(int $id): bool {
  * @param array  $attachments The attachments.
  * @param mixed  $headers     Extra email headers.
  *
- * @return bool|null True when every mail was accepted, false when one was
- *                   refused, null when the report is not queued or Cacti
- *                   does not report the mail result.
+ * @return bool|null False when the report should be sent again, true when it
+ *                   should not: the Cacti 1.2 copy returns false only when a
+ *                   mail failed and nothing was delivered. Null when the
+ *                   report is not queued or Cacti does not report the mail
+ *                   result.
  */
 function reportit_reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
 	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): ?bool {
@@ -974,8 +976,9 @@ function reportit_compat_reports_run(int $id): bool {
  * @param array  $attachments The attachments.
  * @param mixed  $headers     Extra email headers.
  *
- * @return bool|null True when every mail was accepted, false when the mail
- *                   server refused one, null when the report is not queued.
+ * @return bool|null False when a mail failed and nothing was delivered, so the
+ *                   report can be sent again; true otherwise; null when the
+ *                   report is not queued.
  */
 function reportit_compat_reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
 	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): ?bool {
@@ -988,7 +991,8 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 		return null;
 	}
 
-	$sent = true;
+	$failures  = [];
+	$delivered = false;
 
 	$from = [
 		'email' => read_config_option('settings_from_email') ?: 'cacti@cacti.net',
@@ -1023,6 +1027,8 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 				continue;
 			}
 
+			$recipients = [$data['to_email'], $data['cc_email'] ?? '', $data['bcc_email'] ?? ''];
+
 			$error = mailer($from, $data['to_email'], $data['cc_email'] ?? '', $data['bcc_email'] ?? '', $data['reply_to'] ?? '', $subject, $oput_html, $oput_text, $attachments, $headers);
 		} elseif ($type == 'notification_list') {
 			$list = isset($data['id']) ? db_fetch_row_prepared('SELECT *
@@ -1042,6 +1048,8 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 				$reply_to = $data['reply_to'] ?? '';
 			}
 
+			$recipients = [$list['emails'], $list['cc_emails'] ?? '', $list['bcc_emails'] ?? ''];
+
 			$error = mailer($from, $list['emails'], $list['cc_emails'] ?? '', $list['bcc_emails'] ?? '', $reply_to, $subject, $oput_html, $oput_text, $attachments, $headers);
 		} else {
 			cacti_log(sprintf("WARNING: Email Report '%s' not sent!  Unknown notification type '%s' attribute in request", $report['name'], $type), false, 'REPORTS');
@@ -1050,9 +1058,20 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 		}
 
 		// mailer() logs its error, and returns an empty string once the mail server accepts the message
-		if ($error != '') {
-			$sent = false;
+		if ($error == '') {
+			$delivered = true;
+		} else {
+			$failures[] = ($type == 'email' ? 'email' : 'notification list') . ': ' . $error;
+
+			if (reportit_compat_partly_delivered($error, $recipients)) {
+				$delivered = true;
+			}
 		}
+	}
+
+	// sending again would mail those who already have the report
+	if ($failures && $delivered) {
+		cacti_log(sprintf("WARNING: Report '%s' was delivered to some recipients only, so it is not sent again.  Failed %s", $report['name'], implode('; ', $failures)), false, 'REPORTS');
 	}
 
 	// the log keeps the attachments themselves, the files are temporary
@@ -1082,7 +1101,80 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 		'notification'       => $report['notification'],
 	], 'reports_log');
 
-	return $sent;
+	return !$failures || $delivered;
+}
+
+/**
+ * Whether a failed mail still reached some of its recipients.  PHPMailer sends
+ * to those the mail server accepts, then lists each refused one as
+ * "address: reason" in the error.  An error that names all or none of the
+ * recipients means nothing was delivered.  The answer is also false when the
+ * addresses sent cannot be known, as a duplicate is better than a lost report.
+ *
+ * @param string $error      The mailer() error.
+ * @param array  $recipients The To, Cc and Bcc values, as given to mailer().
+ *
+ * @return bool
+ */
+function reportit_compat_partly_delivered(string $error, array $recipients): bool {
+	if (!function_exists('parse_email_details')) {
+		return false;
+	}
+
+	// each address the mailer sends to, keyed by the form on the wire
+	$addresses = [];
+
+	foreach ($recipients as $value) {
+		// mailer()'s own parsing, which drops what it cannot read
+		foreach (parse_email_details($value) as $detail) {
+			$address = trim((string) ($detail['email'] ?? ''));
+
+			if ($address == '') {
+				continue;
+			}
+
+			$at = strrpos($address, '@');
+
+			if ($at === false) {
+				return false;
+			}
+
+			$forms  = [$address];
+			$domain = substr($address, $at + 1);
+
+			// PHPMailer sends, and names, such a domain in punycode unless a local part needs SMTPUTF8
+			if (preg_match('/[\x80-\xFF]/', $domain)) {
+				$ascii = function_exists('idn_to_ascii') ? idn_to_ascii($domain, IDNA_DEFAULT | IDNA_USE_STD3_RULES | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46) : false;
+
+				if ($ascii === false) {
+					return false;
+				}
+
+				$forms[] = substr($address, 0, $at + 1) . $ascii;
+			}
+
+			$key = strtolower(end($forms));
+
+			foreach ($forms as $form) {
+				$addresses[$form] = $key;
+			}
+		}
+	}
+
+	// longest first, so an address is not found inside another that ends with it
+	uksort($addresses, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+	$refused = [];
+
+	foreach ($addresses as $form => $key) {
+		$error = str_ireplace($form . ': ', '', $error, $count);
+
+		if ($count > 0) {
+			$refused[$key] = true;
+		}
+	}
+
+	return count($refused) > 0 && count($refused) < count(array_unique($addresses));
 }
 
 /**
