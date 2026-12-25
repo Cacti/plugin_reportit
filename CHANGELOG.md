@@ -2,6 +2,7 @@
 
 --- develop ---
 
+* issue#204: Do not send a scheduled report again to recipients who already received it when another recipient was refused
 * security#200: Accept the report and template bulk actions and the template import only as a POST, which Cacti's CSRF token check covers
 * issue#200: Remove and add report email recipients by POST with the CSRF token, so the remove link works where Cacti refuses it by GET and the add button, whose GET request was never read, adds the recipient
 * issue#196: Show the names of all reports and data items of a ReportIt message in the Cacti log, and link data items to their edit page instead of a page that was removed
