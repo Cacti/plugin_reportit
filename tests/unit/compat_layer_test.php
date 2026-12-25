@@ -569,6 +569,8 @@ describe('a report the mail server delivered in part', function () {
 		'a list split by semicolons' => ['a@example.com,b@example.com; c@example.com', 'a@example.com: 550 refused'],
 		'an address with a space'    => ['a@example.com,john doe@example.com', 'a@example.com: 550 refused'],
 		'a domain sent as punycode'  => ['a@example.com,b@münchen.example', 'a@example.com: 550 refusedb@xn--mnchen-3ya.example: 550 refused'],
+		'a name without a domain'    => ['a@example.com,postmaster', 'a@example.com: 550 refused'],
+		'a domain never converted'   => ['a@example.com,B <b@-ü.example>', 'a@example.com: 550 refused'],
 	]);
 
 	it('is not sent again when only a punycode domain was refused', function () use ($failed) {
