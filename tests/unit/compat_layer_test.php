@@ -550,7 +550,7 @@ describe('a report the mail server delivered in part', function () {
 			if (!function_exists($function)) {
 				preg_match('/^function ' . $function . '\(.*?^}/ms', $source, $matches);
 
-				eval($matches[0]);
+				eval($matches[0]); // NOSONAR: two functions from the source of the Cacti under test
 			}
 		}
 	});
