@@ -48,14 +48,11 @@ function export_to_PDF(&$data): void {
  *
  * @return string The rendered CSV text.
  *
- * @global array $search        The list of placeholder tokens replaced
- *                              in each result's description template.
- * @global bool  $run_scheduled Whether this export is running from a
- *                              scheduled/CLI context vs. an interactive
- *                              web request.
+ * @global array $search The list of placeholder tokens replaced
+ *                       in each result's description template.
  */
 function export_to_CSV(&$data): string {
-	global $search, $run_scheduled;
+	global $search;
 
 	$eol          = PHP_EOL;
 	$rows         = '';
@@ -80,18 +77,10 @@ function export_to_CSV(&$data): string {
 	$csv_column_s  = read_config_option('reportit_csv_column_s');
 	$csv_decimal_s = read_config_option('reportit_csv_decimal_s');
 
-	// load user settings
-	if ($run_scheduled !== true) {
-		// request via web
-		$no_formatting = 0;
-		$c_sep         = $csv_c_sep[$csv_column_s];
-		$d_sep         = $csv_d_sep[$csv_decimal_s];
-	} else {
-		// request via cli
-		$no_formatting = 0;
-		$c_sep         = $csv_c_sep[$csv_column_s];
-		$d_sep         = $csv_d_sep[$csv_decimal_s];
-	}
+	// load settings; web and scheduled (cli) runs use the same configured separators
+	$no_formatting = 0;
+	$c_sep         = $csv_c_sep[$csv_column_s];
+	$d_sep         = $csv_d_sep[$csv_decimal_s];
 	// plugin version
 	$info = plugin_reportit_version();
 	// form the export header

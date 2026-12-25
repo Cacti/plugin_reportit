@@ -273,6 +273,23 @@ function html_onoff_icon(string $value, string $class_on, string $title_on, stri
 }
 
 /**
+ * Renders the link that removes one email recipient from a report. Cacti
+ * refuses action=remove by GET, so the link carries core's cactiPostAction
+ * class, which sends the URL's fields as a POST with the CSRF token. Called
+ * from the email tab of report_edit().
+ *
+ * @param int $report_id    The report the recipient belongs to.
+ * @param int $recipient_id The plugin_reportit_recipients id to remove.
+ *
+ * @return string The link HTML.
+ */
+function html_recipient_remove_link(int $report_id, int $recipient_id): string {
+	$url = 'reportit.php?action=remove&id=' . $report_id . '&rec=' . $recipient_id;
+
+	return '<a class="deletequery fa fa-times cactiPostAction" href="#" data-url="' . html_escape($url) . '"></a>';
+}
+
+/**
  * Renders a lock/unlock status icon. Called when displaying a
  * template's locked/unlocked state.
  *
