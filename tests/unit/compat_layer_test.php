@@ -538,6 +538,90 @@ describe('notifying and logging a report', function () {
 	});
 });
 
+describe('a report the mail server delivered in part', function () {
+	// PHPMailer's message once the accepted recipients have the mail
+	$failed = 'SMTP Error: The following recipients failed: ';
+
+	// the mailer's own address parsing, from the Cacti under test
+	beforeEach(function () {
+		$source = file_get_contents(CACTI_PATH_BASE . '/lib/functions.php');
+
+		foreach (['parse_email_details', 'split_emaildetail'] as $function) {
+			if (!function_exists($function)) {
+				preg_match('/^function ' . $function . '\(.*?^}/ms', $source, $matches);
+
+				eval($matches[0]); // NOSONAR: two functions from the source of the Cacti under test
+			}
+		}
+	});
+
+	afterEach(function () {
+		unset($GLOBALS['__test_mailer_error']);
+	});
+
+	it('is sent again when the only other addresses never reach the mail server', function (string $to, string $error) use ($failed) {
+		reportit_test_queued(json_encode(['email' => ['to_email' => $to]]));
+
+		$GLOBALS['__test_mailer_error'] = $failed . $error;
+
+		expect(reportit_test_notify())->toBeFalse();
+	})->with([
+		'a list split by semicolons' => ['a@example.com,b@example.com; c@example.com', 'a@example.com: 550 refused'],
+		'an address with a space'    => ['a@example.com,john doe@example.com', 'a@example.com: 550 refused'],
+		'a domain sent as punycode'  => ['a@example.com,b@münchen.example', 'a@example.com: 550 refusedb@xn--mnchen-3ya.example: 550 refused'],
+		'a name without a domain'    => ['a@example.com,postmaster', 'a@example.com: 550 refused'],
+		'a domain never converted'   => ['a@example.com,B <b@-ü.example>', 'a@example.com: 550 refused'],
+	]);
+
+	it('is not sent again when only a punycode domain was refused', function () use ($failed) {
+		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@example.com,b@münchen.example']]));
+
+		$GLOBALS['__test_mailer_error'] = $failed . 'b@xn--mnchen-3ya.example: 550 refused';
+
+		expect(reportit_test_notify())->toBeTrue();
+	});
+
+	it('logs which mails failed, with each error', function () use ($failed) {
+		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@x,b@x'], 'notification_list' => ['id' => 6]]));
+
+		$GLOBALS['__test_mailer_error'] = fn ($to) => $to === 'list@x' ? 'SMTP Error: data not accepted.' : $failed . 'b@x: 550 refused';
+		$GLOBALS['__test_cacti_log']    = [];
+
+		reportit_test_notify();
+
+		expect(end($GLOBALS['__test_cacti_log']))->toContain('email: ' . $failed . 'b@x: 550 refused')
+			->and(end($GLOBALS['__test_cacti_log']))->toContain('notification list: SMTP Error: data not accepted.');
+	});
+
+	it('is not sent again when one mail reached some of its recipients', function () use ($failed) {
+		reportit_test_queued(json_encode(['email' => ['to_email' => [['email' => 'A@x', 'name' => 'A'], 'Bee <b@x>']]]));
+
+		$GLOBALS['__test_mailer_error'] = $failed . 'b@x: 550 no such user';
+
+		expect(reportit_test_notify())->toBeTrue();
+	});
+
+	it('is not sent again when one of its mails was delivered', function () {
+		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@x'], 'notification_list' => ['id' => 6]]));
+
+		$GLOBALS['__test_mailer_error'] = fn ($to) => $to === 'list@x' ? 'SMTP Error: data not accepted.' : '';
+
+		expect(reportit_test_notify())->toBeTrue();
+	});
+
+	it('is sent again when nothing was delivered', function (string $error) {
+		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@x,ba@x', 'bcc_email' => ['a@x']]]));
+
+		$GLOBALS['__test_mailer_error'] = $error;
+
+		expect(reportit_test_notify())->toBeFalse();
+	})->with([
+		'every recipient refused'      => [$failed . 'ba@x: 550 refuseda@x: 550 refused'],
+		'no connection to the server'  => ['SMTP Error: Could not connect to SMTP host.'],
+		'the message was not accepted' => ['SMTP Error: data not accepted.'],
+	]);
+});
+
 describe('notification list addresses', function () {
 	it('reads the To or Bcc addresses of an enabled list', function () {
 		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => strpos($sql, 'SELECT bcc_emails') !== false ? ' bcc@x ' : ' to@x ';
