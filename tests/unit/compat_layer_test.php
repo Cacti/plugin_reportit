@@ -521,6 +521,44 @@ describe('notifying and logging a report', function () {
 			->and($GLOBALS['__test_sql_saves'])->toBeEmpty();
 	});
 
+	it('is sent again when the notification list cannot be read and nothing was mailed', function () {
+		reportit_test_queued(json_encode(['notification_list' => ['id' => 6]]));
+
+		$queued = $GLOBALS['__test_db_fetch_row_prepared'];
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => $params === [6] ? false : $queued($sql, $params);
+
+		expect(reportit_test_notify())->toBeFalse()
+			->and($GLOBALS['__test_mails'])->toBeEmpty()
+			->and($GLOBALS['__test_sql_saves'])->toHaveCount(1);
+	});
+
+	it('is not sent again when the notification list cannot be read after a mail was delivered', function () {
+		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@x'], 'notification_list' => ['id' => 6]]));
+
+		$queued = $GLOBALS['__test_db_fetch_row_prepared'];
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => $params === [6] ? false : $queued($sql, $params);
+
+		expect(reportit_test_notify())->toBeTrue()
+			->and($GLOBALS['__test_mails'])->toHaveCount(1);
+	});
+
+	it('is not sent again when its notification list was deleted', function () {
+		reportit_test_queued(json_encode(['notification_list' => ['id' => 7]]));
+
+		expect(reportit_test_notify())->toBeTrue()
+			->and($GLOBALS['__test_mails'])->toBeEmpty();
+	});
+
+	it('is sent again when the queued report cannot be read', function () {
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => false;
+
+		expect(reportit_test_notify())->toBeFalse()
+			->and($GLOBALS['__test_mails'])->toBeEmpty()
+			->and($GLOBALS['__test_sql_saves'])->toBeEmpty();
+	});
+
 	it('says whether the mail server accepted every mail, and logs the output either way', function () {
 		reportit_test_queued(json_encode(['email' => ['to_email' => 'a@x'], 'notification_list' => ['id' => 6]]));
 
