@@ -976,9 +976,9 @@ function reportit_compat_reports_run(int $id): bool {
  * @param array  $attachments The attachments.
  * @param mixed  $headers     Extra email headers.
  *
- * @return bool|null False when a mail failed and nothing was delivered, so the
- *                   report can be sent again; true otherwise; null when the
- *                   report is not queued.
+ * @return bool|null False when a mail or a read failed and nothing was delivered,
+ *                   so the report can be sent again; true otherwise; null when
+ *                   the report is not queued.
  */
 function reportit_compat_reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
 	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false): ?bool {
@@ -986,6 +986,13 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 		FROM reports_queued
 		WHERE id = ?',
 		[$id]);
+
+	// a failed query says nothing about the queue, so the report is sent again
+	if ($report === false) {
+		cacti_log(sprintf("WARNING: Unable to read queued report '%d', so it was not sent", $id), false, 'REPORTS');
+
+		return false;
+	}
 
 	if (!is_array($report) || !cacti_sizeof($report)) {
 		return null;
@@ -1035,6 +1042,15 @@ function reportit_compat_reports_log_and_notify(int $id, int $start_time, string
 				FROM plugin_notification_lists
 				WHERE id = ?',
 				[$data['id']]) : [];
+
+			// unlike a deleted list, a failed query is worth another attempt
+			if ($list === false) {
+				cacti_log(sprintf("WARNING: Email Report '%s' not sent!  Unable to read notification list '%s'", $report['name'], $data['id']), false, 'REPORTS');
+
+				$failures[] = 'notification list: unable to read it';
+
+				continue;
+			}
 
 			if (!is_array($list) || !cacti_sizeof($list)) {
 				cacti_log(sprintf("WARNING: Email Report '%s' not sent!  Unable to locate notification list '%s'", $report['name'], $data['id'] ?? ''), false, 'REPORTS');
