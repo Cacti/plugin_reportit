@@ -769,6 +769,22 @@ describe('the devices a report may use', function () {
 		expect(reportit_e2e_cli($args)['json']['data_sources'])->toBe([990201]);
 	});
 
+	it('lists a data source without a device in the data items of a report', function () {
+		$id = reportit_e2e_make_deviceless_graph();
+
+		reportit_e2e_exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 1)', [$this->owner, $id]);
+
+		expect(reportit_e2e_item_list('e2e_reportit_owner', $this->report))->toHaveKey($id);
+
+		reportit_e2e_add_items($this->report, [$id]);
+
+		expect(reportit_e2e_item_list('e2e_reportit_owner', $this->report)[$id])->toContain('e2e-deviceless')->toContain('Included in Report');
+
+		reportit_e2e_item_action('e2e_reportit_owner', $this->report, '1', ['selected_items' => serialize([(string) $id])]);
+
+		expect(reportit_e2e_items($this->report))->toBe([]);
+	});
+
 	it('runs a report with a data source without a device for an owner with a device exception', function () {
 		$id = reportit_e2e_make_deviceless_graph();
 

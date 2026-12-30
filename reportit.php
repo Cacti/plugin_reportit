@@ -1414,7 +1414,7 @@ function report_edit(): void {
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dtd.local_data_id = dl.id
-				INNER JOIN host AS h
+				LEFT JOIN host AS h
 				ON h.id = dl.host_id
 				LEFT JOIN plugin_reportit_data_items AS ri
 				ON dtd.local_data_id = ri.id
@@ -1431,7 +1431,7 @@ function report_edit(): void {
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dtd.local_data_id = dl.id
-				INNER JOIN host AS h
+				LEFT JOIN host AS h
 				ON h.id = dl.host_id
 				LEFT JOIN plugin_reportit_data_items AS ri
 				ON dtd.local_data_id = ri.id
