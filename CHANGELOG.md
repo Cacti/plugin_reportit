@@ -2,18 +2,6 @@
 
 --- develop ---
 
-* issue#208: Add the data sources of a Site or a Device Template to a report with an automatic list; with either filter the list was never changed
-* issue#208: Show each data source once in the data items of a report, also when other reports use it, and list those as not included
-* issue#208: Read the speed of an interface as a number, so maxValue is right for interfaces of 10 Gbit/s and more, and never use the speed of the item before
-* issue#208: Search the report viewer and the template list by name without an SQL error
-* issue#208: Delete metrics from the metric list, which posted to a page that no longer exists, and return to the metrics or variables of the template afterwards
-* issue#208: Name the reports deleted with a template and the metrics to delete on the confirmation pages
-* issue#208: Show the template names when a report is created, the schedule and the subheads of a report on its page, and the report and metric names in the exports
-* issue#208: Copy the variable values when a report is duplicated, and show the copy as a report that has not run
-* issue#208: Export a CSV without stray `<Row>` lines and with every cell of every line quoted, so a separator or a quote in a name no longer splits it; texts that start like a formula are marked as text, and numbers stay numbers
-* issue#208: Show only the metric chosen on the report page, and export only that metric to CSV and SML
-* issue#208: Take the last full week for "Last Week (Mon - Sun)" when a report runs on a Sunday, where it took the current week
-* issue#208: Style the data source link of the report list, and turn the metric rounding on again when a data type that uses it is chosen
 * issue#208: List, add and use only data sources that the owner of a report may view: on the pages, in automatic lists and when a report runs; a data item the owner may not view stays in the report, is marked in the list and is left out of the results
 * issue#208: Show, export and mail the stored results of a report only for devices its owner may view at that time, also when a mail is sent again; hiding results deletes nothing, a later run stores only the results it may use, and a run that may use no data item keeps the results and the time of the last run
 * issue#208: Use a data source without a device when Cacti shows one of its graphs to the owner of the report, and list such data sources in the data items of a report
