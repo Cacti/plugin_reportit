@@ -432,6 +432,15 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	// ----- Fetch all necessary data for building a report -----
 	$report_definitions = get_report_definitions($report_id);
 
+	// ----- Leave out the data items the owner of the report may not view -----
+	$skipped_items = array_values(array_diff(array_map('intval', array_column($report_definitions['data_items'], 'id')), reportit_usable_data_items((int) $report_id)));
+
+	if (cacti_sizeof($skipped_items)) {
+		cacti_log('NOTE: Report ' . $report_id . ' does not use ' . cacti_sizeof($skipped_items) . ' of its data items, because the owner of the report may not view their Devices.', false, 'REPORTIT');
+
+		$report_definitions = reportit_skip_data_items($report_definitions, $skipped_items);
+	}
+
 	debug($report_definitions, 'Definitions');
 
 	// ----- Define variable for dynamic time frame -----
@@ -488,7 +497,7 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	db_execute("DROP TABLE IF EXISTS plugin_reportit_results_$report_id");
 
 	// Create new table for saving our results
-	create_result_table($report_id);
+	create_result_table($report_id, $skipped_items);
 
 	// Set variable to control creation of new columns
 	$create_result_table_columns = false;
@@ -1176,6 +1185,12 @@ function autorrdlist($reportid): void {
 		$sql .= ' AND a.name_cache LIKE ?';
 		$sql_params[] = '%' . $report_data['data_source_filter'] . '%';
 	}
+
+	// only the data sources the owner of the report may view
+	$sql .= ' AND a.local_data_id IN (
+		SELECT dl.id
+		FROM data_local AS dl
+		WHERE ' . reportit_report_device_sql((int) $reportid, 'dl.host_id') . ')';
 
 	$sql .= ' ORDER BY a.name_cache';
 

@@ -437,6 +437,301 @@ afterEach(function () {
 	}
 });
 
+describe('the devices a report may use', function () {
+	beforeEach(function () {
+		$this->template = reportit_e2e_make_template('e2e-reportit-policy', $this->sources, 'f_avg');
+		$this->owner    = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_owner']);
+		$this->admin    = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_admin']);
+		$this->report   = reportit_e2e_make_report('e2e-reportit-devices', $this->owner, $this->template);
+
+		foreach ([990201 => 'e2e-open', 990202 => 'e2e-closed', 990203 => 'e2e-spare'] as $id => $name) {
+			reportit_e2e_exec("INSERT INTO host (id, description, hostname) VALUES (?, ?, 'localhost')", [$id, $name]);
+			reportit_e2e_exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (?, ?, ?)', [$id, REPORTIT_E2E_DATA_TEMPLATE, $id]);
+			reportit_e2e_exec("INSERT INTO data_template_data (local_data_id, data_template_id, name, name_cache) VALUES (?, ?, 'e2e', ?)", [$id, REPORTIT_E2E_DATA_TEMPLATE, $name . '-source']);
+		}
+
+		reportit_e2e_limit_devices($this->owner, [990201, 990203]);
+	});
+
+	afterEach(function () {
+		if (reportit_e2e_config() === null) {
+			return;
+		}
+
+		reportit_e2e_exec('DROP TABLE IF EXISTS plugin_reportit_results_' . $this->report);
+		reportit_e2e_exec('DELETE FROM host WHERE id BETWEEN 990201 AND 990203');
+		reportit_e2e_exec('DELETE FROM data_local WHERE id BETWEEN 990201 AND 990203');
+		reportit_e2e_exec('DELETE FROM data_template_data WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
+		reportit_e2e_exec("DELETE FROM user_auth_group WHERE name = 'e2e-reportit'");
+		reportit_e2e_exec('DELETE FROM user_auth_group_members WHERE user_id = ?', [$this->owner]);
+		reportit_e2e_exec('DELETE FROM user_auth_group_realm WHERE group_id NOT IN (SELECT id FROM user_auth_group)');
+
+		reportit_e2e_limit_devices($this->owner, null);
+		reportit_e2e_limit_devices($this->admin, null);
+	});
+
+	/**
+	 * Lets a user view only the given devices, or every device again.
+	 *
+	 * @param int[]|null $devices
+	 */
+	function reportit_e2e_limit_devices(int $user, ?array $devices): void {
+		$policy = $devices === null ? 1 : 2;
+
+		reportit_e2e_exec('UPDATE user_auth SET policy_graphs = ?, policy_hosts = ?, policy_graph_templates = ? WHERE id = ?', [$policy, $policy, $policy, $user]);
+		reportit_e2e_exec('DELETE FROM user_auth_perms WHERE user_id = ?', [$user]);
+
+		foreach ($devices ?? [] as $device) {
+			reportit_e2e_exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 3)', [$user, $device]);
+		}
+	}
+
+	/**
+	 * @param int[] $items
+	 */
+	function reportit_e2e_add_items(int $report, array $items): void {
+		foreach ($items as $item) {
+			reportit_e2e_exec('INSERT INTO plugin_reportit_data_items (id, report_id) VALUES (?, ?)', [$item, $report]);
+		}
+	}
+
+	/**
+	 * @return int[] The ids of the data items a report has.
+	 */
+	function reportit_e2e_items(int $report): array {
+		return array_map('intval', array_column(reportit_e2e_rows('SELECT id FROM plugin_reportit_data_items WHERE report_id = ? ORDER BY id', [$report]), 'id'));
+	}
+
+	/**
+	 * Opens the data item list of a report.
+	 *
+	 * @return array<int, string> The text of each row, keyed by data source id.
+	 */
+	function reportit_e2e_item_list(string $user, int $report, string $filter = ''): array {
+		$result = reportit_e2e_client($user)->request('GET', '/plugins/reportit/reportit.php?action=report_edit&tab=items&id=' . $report . '&associated=true&filter=' . $filter);
+
+		preg_match_all("/<tr[^>]*id='line(\\d+)'.*?<\\/tr>/s", $result['body'], $rows);
+
+		return array_combine(array_map('intval', $rows[1]), array_map('strip_tags', $rows[0]));
+	}
+
+	/**
+	 * Submits a data item action of a report.
+	 */
+	function reportit_e2e_item_action(string $user, int $report, string $action, array $fields): array {
+		return reportit_e2e_client($user)->post('/plugins/reportit/reportit.php?action=report_edit&tab=items&id=' . $report, $fields + [
+			'action'     => 'actions',
+			'tab'        => 'items',
+			'id'         => (string) $report,
+			'drp_action' => $action,
+		]);
+	}
+
+	/**
+	 * Runs a report with the plugin's poller script, as Cacti does.
+	 */
+	function reportit_e2e_run(int $report): string {
+		return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -q ' . escapeshellarg(reportit_e2e_config()['cacti'] . '/plugins/reportit/poller_reportit.php') . ' --report-id=' . $report . ' 2>&1');
+	}
+
+	it('offers the owner the data sources of the devices they may view', function () {
+		$rows = reportit_e2e_item_list('e2e_reportit_owner', $this->report);
+
+		expect(array_keys($rows))->toEqualCanonicalizing([990201, 990203])
+			->and($rows[990201])->toContain('e2e-open-source');
+	});
+
+	it('keeps an item on another device in the list without its name', function () {
+		reportit_e2e_add_items($this->report, [990201, 990202]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET data_source_filter = 'e2e-open' WHERE id = ?", [$this->report]);
+
+		$rows = reportit_e2e_item_list('e2e_reportit_owner', $this->report);
+
+		expect(array_keys($rows))->toEqualCanonicalizing([990201, 990202])
+			->and($rows[990202])->toContain('Restricted')->toContain('Included, but not used')->not->toContain('e2e-closed')
+			->and($rows[990201])->toContain('Included in Report')
+			->and(reportit_e2e_item_list('e2e_reportit_owner', $this->report, 'e2e-closed'))->toBe([]);
+
+		$edit    = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/reportit.php?action=rrdlist_edit&tab=items&id=990202&report_id=' . $this->report);
+		$confirm = reportit_e2e_item_action('e2e_reportit_owner', $this->report, '1', ['chk_990202' => 'on']);
+
+		expect($edit['body'])->toContain('Restricted')->not->toContain('e2e-closed')
+			->and($confirm['body'])->toContain('Data Source: Restricted')->not->toContain('e2e-closed');
+
+		reportit_e2e_item_action('e2e_reportit_owner', $this->report, '1', ['selected_items' => serialize(['990202'])]);
+
+		expect(reportit_e2e_items($this->report))->toBe([990201]);
+	});
+
+	it('adds only the data sources the owner may view', function () {
+		reportit_e2e_item_action('e2e_reportit_owner', $this->report, '3', ['selected_items' => serialize(['990202'])]);
+
+		expect(reportit_e2e_items($this->report))->toBe([]);
+
+		reportit_e2e_item_action('e2e_reportit_owner', $this->report, '3', ['selected_items' => serialize(['990201', '990202'])]);
+
+		expect(reportit_e2e_items($this->report))->toBe([990201]);
+	});
+
+	it('lets a report manager see every name in the report of another user, and add what the owner may view', function () {
+		reportit_e2e_add_items($this->report, [990202]);
+
+		$rows = reportit_e2e_item_list('e2e_reportit_admin', $this->report);
+
+		expect(array_keys($rows))->toEqualCanonicalizing([990201, 990202, 990203])
+			->and($rows[990202])->toContain('e2e-closed-source')->toContain('Included, but not used');
+
+		reportit_e2e_exec('DELETE FROM plugin_reportit_data_items WHERE report_id = ?', [$this->report]);
+		reportit_e2e_item_action('e2e_reportit_admin', $this->report, '3', ['selected_items' => serialize(['990201', '990202'])]);
+
+		expect(reportit_e2e_items($this->report))->toBe([990201]);
+	});
+
+	it('limits a report manager to the devices they may view themselves', function () {
+		reportit_e2e_limit_devices($this->admin, [990203]);
+
+		expect(array_keys(reportit_e2e_item_list('e2e_reportit_admin', $this->report)))->toBe([990203]);
+
+		reportit_e2e_item_action('e2e_reportit_admin', $this->report, '3', ['selected_items' => serialize(['990201', '990203'])]);
+
+		expect(reportit_e2e_items($this->report))->toBe([990203]);
+	});
+
+	it('uses the graph permissions of the owner for an automatic list', function (bool $managed, string $setting, array $expected) {
+		if ($managed) {
+			reportit_e2e_limit_devices($this->admin, [990201, 990203]);
+			reportit_e2e_exec('UPDATE plugin_reportit_reports SET user_id = ? WHERE id = ?', [$this->admin, $this->report]);
+		}
+
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET autorrdlist = 'on', graph_permission = ? WHERE id = ?", [$setting, $this->report]);
+
+		$output = reportit_e2e_run($this->report);
+
+		expect(reportit_e2e_items($this->report))->toBe($expected, $output);
+	})->with([
+		'an owner'                                    => [false, 'on', [990201, 990203]],
+		'an owner who turned the setting off'         => [false, '', [990201, 990203]],
+		'a report manager'                            => [true, 'on', [990201, 990203]],
+		'a report manager who turned the setting off' => [true, '', [990201, 990202, 990203]],
+	]);
+
+	it('turns the graph permissions of a report off only when a report manager does and owns it', function (string $user, string $owner, string $expected) {
+		$result = reportit_e2e_client($user)->post('/plugins/reportit/reportit.php', [
+			'action'      => 'save',
+			'tab'         => 'general',
+			'id'          => (string) $this->report,
+			'template_id' => (string) $this->template,
+			'name'        => 'e2e-reportit-devices',
+			'owner'       => (string) $this->{$owner},
+			'sliding'     => 'on',
+			'start_date'  => '2026-01-01',
+			'end_date'    => '2026-01-02',
+			'sched_type'  => '1',
+			'start_at'    => '2026-01-01 00:00',
+			'recur_every' => '1',
+			'run_limit'   => '0',
+		]);
+
+		$report = reportit_e2e_rows('SELECT user_id, graph_permission FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
+
+		expect($result['status'])->toBe(302)
+			->and((int) $report['user_id'])->toBe($this->{$owner})
+			->and($report['graph_permission'])->toBe($expected);
+	})->with([
+		'the owner'                              => ['e2e_reportit_owner', 'owner', 'on'],
+		'a report manager, for the owner'        => ['e2e_reportit_admin', 'owner', 'on'],
+		'a report manager who becomes the owner' => ['e2e_reportit_admin', 'admin', ''],
+	]);
+
+	it('shows whether the graph permissions of a report are on', function (string $setting, bool $checked) {
+		reportit_e2e_exec('UPDATE plugin_reportit_reports SET user_id = ?, graph_permission = ? WHERE id = ?', [$this->admin, $setting, $this->report]);
+
+		$body = reportit_e2e_client('e2e_reportit_admin')->request('GET', '/plugins/reportit/reportit.php?action=report_edit&tab=general&id=' . $this->report)['body'];
+
+		expect(preg_match('/<input[^>]*id=["\']graph_permission["\'][^>]*>/', $body, $box))->toBe(1)
+			->and(preg_match('/\schecked/', $box[0]))->toBe((int) $checked);
+	})->with(['on' => ['on', true], 'off' => ['', false]]);
+
+	it('turns the graph permissions on when a report manager takes ownership', function () {
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET graph_permission = '' WHERE id = ?", [$this->report]);
+
+		reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/reportit.php', [
+			'action'         => 'actions',
+			'tab'            => 'general',
+			'drp_action'     => '6',
+			'selected_items' => serialize([(string) $this->report]),
+		]);
+
+		$report = reportit_e2e_rows('SELECT user_id, graph_permission FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
+
+		expect((int) $report['user_id'])->toBe($this->admin)
+			->and($report['graph_permission'])->toBe('on');
+	});
+
+	it('leaves items on other devices out of a run and keeps them in the report', function () {
+		reportit_e2e_add_items($this->report, [990201, 990202, 990203]);
+
+		$output = reportit_e2e_run($this->report);
+		$rows   = reportit_e2e_rows('SELECT id FROM plugin_reportit_results_' . $this->report . ' ORDER BY id');
+
+		expect(array_map('intval', array_column($rows, 'id')))->toBe([990201, 990203], $output)
+			->and(reportit_e2e_items($this->report))->toBe([990201, 990202, 990203])
+			->and((string) file_get_contents(reportit_e2e_config()['cacti'] . '/log/cacti.log'))->toContain('Report ' . $this->report . ' does not use 1 of its data items');
+	});
+
+	it('keeps the last results when a run has no item left', function () {
+		reportit_e2e_add_items($this->report, [990202]);
+		reportit_e2e_exec('CREATE TABLE plugin_reportit_results_' . $this->report . ' (id INT NOT NULL PRIMARY KEY)');
+		reportit_e2e_exec('INSERT INTO plugin_reportit_results_' . $this->report . ' VALUES (990202)');
+
+		$output = reportit_e2e_run($this->report);
+
+		expect((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_results_' . $this->report))->toBe(1, $output)
+			->and(reportit_e2e_items($this->report))->toBe([990202])
+			->and((int) reportit_e2e_cell('SELECT state FROM plugin_reportit_reports WHERE id = ?', [$this->report]))->toBe(0);
+	});
+
+	it('offers a user as the owner of a report through an enabled group only', function (string $enabled, bool $offered) {
+		reportit_e2e_exec("INSERT INTO user_auth (username, realm) VALUES ('e2e_reportit_member', 0)");
+		reportit_e2e_exec("INSERT INTO user_auth_group (name, description, enabled) VALUES ('e2e-reportit', 'e2e', ?)", [$enabled]);
+
+		$member = (int) reportit_e2e_cell("SELECT id FROM user_auth WHERE username = 'e2e_reportit_member'");
+		$group  = (int) reportit_e2e_cell("SELECT MAX(id) FROM user_auth_group WHERE name = 'e2e-reportit'");
+
+		reportit_e2e_exec('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (?, ?)', [$group, $member]);
+		reportit_e2e_exec('INSERT INTO user_auth_group_realm (group_id, realm_id) VALUES (?, ?)', [$group, reportit_e2e_realm('reportit.php')]);
+
+		$body = reportit_e2e_client('e2e_reportit_admin')->request('GET', '/plugins/reportit/reportit.php?action=report_edit&tab=general&id=' . $this->report)['body'];
+
+		reportit_e2e_exec('DELETE FROM user_auth WHERE id = ?', [$member]);
+		reportit_e2e_exec('DELETE FROM user_auth_group_members WHERE user_id = ?', [$member]);
+
+		expect($body)->toContain('e2e_reportit_owner')
+			->and(str_contains($body, 'e2e_reportit_member'))->toBe($offered);
+	})->with([
+		'an enabled group' => ['on', true],
+		'a disabled group' => ['', false],
+	]);
+
+	it('counts the realms of enabled groups only', function (string $enabled, bool $allowed) {
+		$theirs = reportit_e2e_make_report('e2e-reportit-theirs', $this->admin, $this->template);
+
+		reportit_e2e_exec("INSERT INTO user_auth_group (name, description, enabled) VALUES ('e2e-reportit', 'e2e', ?)", [$enabled]);
+
+		$group = (int) reportit_e2e_cell("SELECT MAX(id) FROM user_auth_group WHERE name = 'e2e-reportit'");
+
+		reportit_e2e_exec('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (?, ?)', [$group, $this->owner]);
+		reportit_e2e_exec('INSERT INTO user_auth_group_realm (group_id, realm_id) VALUES (?, ?)', [$group, reportit_e2e_realm('templates.php')]);
+
+		$body = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/reportit.php?action=report_edit&id=' . $theirs)['body'];
+
+		expect(str_contains($body, 'Permission denied'))->toBe(!$allowed);
+	})->with([
+		'an enabled group' => ['on', true],
+		'a disabled group' => ['', false],
+	]);
+});
+
 describe('data source helpers against the database', function () {
 	it('returns the data sources that are not selected', function () {
 		$template = reportit_e2e_make_template('e2e-reportit-helpers', $this->sources);

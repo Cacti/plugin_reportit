@@ -265,6 +265,20 @@ function reportit_report_owner_to_save(int $report_id, mixed $owner): int {
 }
 
 /**
+ * Returns the graph permission setting to save with a report. Only a report
+ * manager can turn it off, and only for a report that a report manager owns.
+ * Called from form_save().
+ *
+ * @param bool $enabled True if the setting was posted as enabled.
+ * @param int  $owner   The user id to save as the report's owner.
+ *
+ * @return string 'on' or an empty string.
+ */
+function reportit_graph_permission_to_save(bool $enabled, int $owner): string {
+	return !$enabled && re_admin() && is_realm_allowed(REPORTIT_USER_ADMIN, $owner) ? '' : 'on';
+}
+
+/**
  * Records a custom validation error message for a specific form field
  * in the session (keeping only the first message set), optionally
  * raising a top-level Cacti message code too. Called from validation

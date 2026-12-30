@@ -53,6 +53,47 @@ function reportit_test_shifts(string $timezone, string $from, string $to, string
 	return $shifts;
 }
 
+describe('data items a run does not use', function () {
+	it('has no data items when they cannot be read', function () {
+		$GLOBALS['__test_db_fetch_row_prepared']   = fn ($sql, $params) => ['id' => '3', 'template_id' => '2', 'data_template_id' => '1', 'ds_type' => '1', 'maximum' => '100'];
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = fn ($sql, $params) => strpos($sql, 'plugin_reportit_data_items') !== false ? false : [];
+
+		$definitions = get_report_definitions(3);
+
+		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_assoc_prepared']);
+
+		expect($definitions['data_items'])->toBe([])
+			->and($definitions['high_counters'])->toBe([]);
+	});
+
+	it('takes them out of every list that is read by position', function () {
+		$definitions = reportit_skip_data_items([
+			'report'        => ['id' => 3],
+			'data_items'    => [['id' => '11', 'maxValue' => 1], ['id' => '12', 'maxValue' => 2], ['id' => '13', 'maxValue' => 3]],
+			'high_counters' => [['id' => '11', 'maxHighValue' => 1], ['id' => '12', 'maxHighValue' => 2], ['id' => '13', 'maxHighValue' => 3]],
+			'maxRRDValues'  => [[['id' => '11', 'maxRRDValue' => 1], ['id' => '12', 'maxRRDValue' => 2], ['id' => '13', 'maxRRDValue' => 3]], [['id' => '12', 'maxRRDValue' => 5], ['id' => '13', 'maxRRDValue' => 6]]],
+		], [12]);
+
+		expect($definitions)->toBe([
+			'report'        => ['id' => 3],
+			'data_items'    => [['id' => '11', 'maxValue' => 1], ['id' => '13', 'maxValue' => 3]],
+			'high_counters' => [['id' => '11', 'maxHighValue' => 1], ['id' => '13', 'maxHighValue' => 3]],
+			'maxRRDValues'  => [[['id' => '11', 'maxRRDValue' => 1], ['id' => '13', 'maxRRDValue' => 3]], [['id' => '13', 'maxRRDValue' => 6]]],
+		]);
+	});
+
+	it('gives them no row in the result table', function (array $skipped, string $expected) {
+		$GLOBALS['__test_db_calls'] = [];
+
+		create_result_table(3, $skipped);
+
+		expect(trim((string) preg_replace('/\s+/', ' ', end($GLOBALS['__test_db_calls'])['sql'])))->toEndWith($expected);
+	})->with([
+		'none' => [[], 'WHERE report_id = ?'],
+		'two'  => [[12, 13], 'WHERE report_id = ? AND id NOT IN (12,13)'],
+	]);
+});
+
 describe('working-hours shifts', function () {
 	it('keeps the local shift times after a spring change on a weekend', function () {
 		$shifts = reportit_test_shifts('America/New_York', '2026-03-02', '2026-03-13');

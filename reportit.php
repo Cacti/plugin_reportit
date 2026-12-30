@@ -936,7 +936,7 @@ function form_save(): void {
 			$report_data['enabled']          = (isset($post['enabled']) ? 'on' : '');
 			$report_data['autorrdlist']      = (isset($post['autorrdlist']) ? 'on' : '');
 			$report_data['auto_email']       = (isset($post['auto_email']) ? 'on' : '');
-			$report_data['graph_permission'] = (isset($post['graph_permission']) ? 'on' : '');
+			$report_data['graph_permission'] = reportit_graph_permission_to_save(isset($post['graph_permission']), $report_data['user_id']);
 
 			$report_data = reportit_scheduler_augment_save($report_data, $post);
 
@@ -1383,20 +1383,27 @@ function report_edit(): void {
 				$sql_params[] = $report_data['host_template_id'];
 			}
 
+			// the names of data sources are shown and searched only on Devices the user may view
+			$user_sql  = reportit_device_sql((int) my_id(), 'dl.host_id');
+			$owner_sql = reportit_report_device_sql((int) get_request_var('id'), 'dl.host_id');
+
 			if ($report_data['data_source_filter'] != '') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.name_cache LIKE ?';
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " (dtd.name_cache LIKE ? OR NOT ($user_sql))";
 				$sql_params[] = '%' . $report_data['data_source_filter'] . '%';
 			}
 
 			// form the 'where' clause for our main sql query
 			if (get_request_var('filter') != '') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.name_cache LIKE ?';
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " dtd.name_cache LIKE ? AND $user_sql";
 				$sql_params[] = '%' . get_request_var('filter') . '%';
 			}
 
 			if (get_request_var('associated') != 'true') {
 				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ri.id IS NOT NULL';
 			}
+
+			// the data items of the report stay listed, others are offered if they may be added
+			$sql_where .= " AND (ri.id IS NOT NULL OR ($user_sql AND $owner_sql))";
 
 			$total_rows = db_fetch_cell_prepared("SELECT COUNT(dtd.id)
 				FROM data_template_data AS dtd
@@ -1412,7 +1419,9 @@ function report_edit(): void {
 			$sql_order = get_order_string();
 			$sql_limit = ' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows;
 
-			$rrdlist = db_fetch_assoc_prepared("SELECT dtd.local_data_id AS id, dtd.name_cache,
+			$rrdlist = db_fetch_assoc_prepared("SELECT dtd.local_data_id AS id,
+				IF($user_sql, dtd.name_cache, " . db_qstr(__('Restricted', 'reportit')) . ") AS name_cache,
+				IF($owner_sql, 1, 0) AS usable,
 				ri.id AS ri_id, ri.report_id, ri.description, ri.start_day, ri.end_day, ri.start_time, ri.end_time, ri.timezone
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
@@ -1585,7 +1594,9 @@ function report_edit(): void {
 
 					form_selectable_cell($rrd['id'], $rrd['id']);
 
-					if ($rrd['ri_id'] > 0) {
+					if ($rrd['ri_id'] > 0 && !$rrd['usable']) {
+						form_selectable_cell('<span class="accessRestricted">' . __('Included, but not used: the owner may not view the Device', 'reportit') . '</span>', $rrd['id']);
+					} elseif ($rrd['ri_id'] > 0) {
 						form_selectable_cell('<span class="accessGranted">' . __('Included in Report', 'reportit') . '</span>', $rrd['id']);
 					} else {
 						form_selectable_cell('<span class="accessRestricted">' . __('Not Included in Report', 'reportit') . '</span>', $rrd['id']);
@@ -1781,17 +1792,13 @@ function rrdlist_edit(): void {
 	$enable_tmz = read_config_option('reportit_use_tmz');
 
 	// only a data item of the report checked above
-	$rrdlist_data = db_fetch_row_prepared('SELECT a.*, b.name_cache
-		FROM plugin_reportit_data_items AS a
-		LEFT JOIN data_template_data AS b
-		ON b.local_data_id=a.id
-		WHERE a.id = ?
-		AND a.report_id = ?',
-		[get_request_var('id'), get_request_var('report_id')]);
+	$rrdlist_data = reportit_get_data_item((int) get_request_var('id'), (int) get_request_var('report_id'));
 
-	if (!is_array($rrdlist_data) || !cacti_sizeof($rrdlist_data)) {
+	if (!cacti_sizeof($rrdlist_data)) {
 		die_html_custom_error(__('Permission denied', 'reportit'), true);
 	}
+
+	$rrdlist_data['name_cache'] = reportit_data_source_name((int) $rrdlist_data['id'], (int) my_id());
 
 	$header_label = __esc('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
 
@@ -2028,7 +2035,9 @@ function form_actions(): void {
 		if (get_request_var('drp_action') == '1') { // Remove Data Source from the Report
 			api_reportit_remove_data_sources(get_request_var('id'), $selected_items);
 		} elseif (get_request_var('drp_action') == '3') { // Add Data Source to the Report
-			api_reportit_add_data_source(get_request_var('id'), $selected_items);
+			if (!api_reportit_add_data_source((int) get_request_var('id'), (array) $selected_items)) {
+				raise_message('reportit_not_added', __('Data Sources on Devices that you or the owner of the report may not view were not added.', 'reportit'), MESSAGE_LEVEL_WARN);
+			}
 		} elseif (get_request_var('drp_action') == '2') { // Copy RRD's reference settings to all other RRDs
 			api_reportit_update_data_source(get_request_var('id'), get_request_var('reference_items'));
 		}
@@ -2147,12 +2156,7 @@ function form_actions(): void {
 				// ====================================================
 
 				// Fetch rrd description
-				$rrd_description = db_fetch_cell_prepared('SELECT dtd.name_cache
-					FROM data_template_data AS dtd
-					WHERE dtd.local_data_id = ?',
-					[$id]);
-
-				$ds_list[] = $rrd_description;
+				$ds_list[] = reportit_data_source_name((int) $id, (int) my_id());
 			}
 		}
 
@@ -2209,7 +2213,7 @@ function form_actions(): void {
 
 				print __('Selected Data Source as Reference:', 'reportit');
 
-				print '<b><br>&#160' . html_escape($rrd_settings[0]['name_cache']) . '</b><p></p>';
+				print '<b><br>&#160' . html_escape($ds_list[0]) . '</b><p></p>';
 				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . $rrd_settings[0]['timezone'] . '</b><p></p>';
 				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_day'] . '-' . $rrd_settings[0]['end_day']) . '</b><p></p>';
 				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_time'] . '-' . $rrd_settings[0]['end_time']) . '</b><p></p>';

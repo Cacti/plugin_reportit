@@ -302,6 +302,37 @@ if (!function_exists('is_realm_allowed')) {
 	}
 }
 
+if (!function_exists('db_qstr')) {
+	function db_qstr($value) {
+		return "'" . addslashes((string) $value) . "'";
+	}
+}
+
+if (!function_exists('get_simple_device_perms')) {
+	/**
+	 * Tells whether a user may view every device; the users in __test_simple_perms do.
+	 *
+	 * @param mixed $user The user id.
+	 *
+	 * @return bool True if the user may view every device.
+	 */
+	function get_simple_device_perms($user) {
+		return in_array($user, $GLOBALS['__test_simple_perms'] ?? [], true);
+	}
+}
+
+if (!function_exists('get_policies')) {
+	function get_policies($user_id) {
+		return [['id' => $user_id, 'type' => 'user', 'name' => 'user', 'policy_graphs' => 2, 'policy_hosts' => 2, 'policy_graph_templates' => 2, 'policy_trees' => 2]];
+	}
+}
+
+if (!function_exists('get_policy_where')) {
+	function get_policy_where($graph_auth_method, $policies, $sql_where) {
+		return $sql_where . ' AND (h.id IN (SELECT item_id FROM user_auth_perms WHERE user_id = ' . $policies[0]['id'] . ' AND type = 3))';
+	}
+}
+
 if (!function_exists('raise_message')) {
 	function raise_message($id, $text = '', $level = 0) {
 		$GLOBALS['__test_messages'][] = ['id' => $id, 'text' => $text, 'level' => $level];

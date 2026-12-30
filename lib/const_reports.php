@@ -467,9 +467,10 @@ $form_array_general = [
 	],
 	'graph_permission' => [
 		'friendly_name' => __('Enable Use of Graph Permissions', 'reportit'),
-		'description'   => __('If enabled (default) the list of available data items will be filtered automatically by owner\'s graph permission: \'by device\'.', 'reportit'),
+		'description'   => __('If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns.', 'reportit'),
 		'method'        => 'checkbox',
 		'value'         => '|arg1:graph_permission|',
+		'form_id'       => '|arg1:id|',
 		'default'       => 'on',
 	],
 	'auto_email' => [

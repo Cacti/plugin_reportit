@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ReportIt 4.1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:58-0500\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -16,11 +16,6 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1211,7 +1206,7 @@ msgid "Enable Use of Graph Permissions"
 msgstr ""
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
 msgstr ""
 
 #: lib/const_reports.php
@@ -1605,6 +1600,10 @@ msgstr ""
 msgid "Unknown Owner"
 msgstr ""
 
+#: lib/funct_shared.php reportit.php
+msgid "Restricted"
+msgstr ""
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr ""
@@ -1791,6 +1790,10 @@ msgid "Does not exist anymore"
 msgstr ""
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr ""
 
@@ -1825,6 +1828,10 @@ msgstr ""
 
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
+msgstr ""
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
 msgstr ""
 
 #: reportit.php
@@ -1902,6 +1909,11 @@ msgstr ""
 
 #: reportit.php
 msgid "You must select at least one Report."
+msgstr ""
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
 msgstr ""
 
 #: setup.php
