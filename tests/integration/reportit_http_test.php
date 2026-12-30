@@ -839,6 +839,9 @@ describe('the devices a report may use', function () {
 		reportit_e2e_make_results($this->report, $this->template, [990201 => 41.25, 990202 => 73.75]);
 		reportit_e2e_limit_devices($this->owner, $devices);
 
+		// the same data sources in another report add no rows to this one
+		reportit_e2e_add_items(reportit_e2e_make_report('e2e-reportit-shared', $this->owner, $this->template), [990201, 990202]);
+
 		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, $shown);
 		reportit_e2e_expect_results('e2e_reportit_admin', $this->report, $shown);
 
@@ -889,7 +892,8 @@ describe('the devices a report may use', function () {
 		expect($log)->toContain('NOTE: Report ' . $this->report . ' was not run, because its owner, the user with the id 990299, was deleted. A report manager has to take ownership of it or give it another owner.')
 			->and((int) $report['state'])->toBe(0, $output)
 			->and($report['last_started'])->toBe('2026-01-03 06:00:00')
-			->and(reportit_e2e_items($this->report))->toBe([990201]);
+			->and(reportit_e2e_items($this->report))->toBe([990201])
+			->and((int) reportit_e2e_cell("SELECT COUNT(*) FROM processes WHERE tasktype = 'reportit' AND taskid = ?", [$this->report]))->toBe(0);
 
 		reportit_e2e_expect_results('e2e_reportit_admin', $this->report, []);
 
