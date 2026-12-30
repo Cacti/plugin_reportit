@@ -742,6 +742,26 @@ describe('the devices a report may use', function () {
 		'another data source'   => [990202, [990201 => 'Monday']],
 	]);
 
+	it('lists only the public reports and the user\'s own in the report viewer', function (string $type, bool $public, bool $own) {
+		$others = reportit_e2e_make_report('e2e-reportit-others', $this->admin, $this->template);
+		$shared = reportit_e2e_make_report('e2e-reportit-shared', $this->admin, $this->template);
+
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET last_started = NOW(), start_date = '2026-01-01', end_date = '2026-01-01' WHERE id IN (?, ?, ?)", [$this->report, $others, $shared]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET public = 'on' WHERE id = ?", [$shared]);
+
+		$body = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/view.php?type=' . $type)['body'];
+
+		reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/view.php?clear=1');
+
+		expect($body)->not->toContain('e2e-reportit-others')
+			->and(str_contains($body, 'e2e-reportit-shared'))->toBe($public)
+			->and(str_contains($body, 'e2e-reportit-devices'))->toBe($own);
+	})->with([
+		'public reports' => ['-1', true, false],
+		'my reports'     => ['0', false, true],
+		'another value'  => ['5', false, true],
+	]);
+
 	it('offers a user as the owner of a report through an enabled group only', function (string $enabled, bool $offered) {
 		reportit_e2e_exec("INSERT INTO user_auth (username, realm) VALUES ('e2e_reportit_member', 0)");
 		reportit_e2e_exec("INSERT INTO user_auth_group (name, description, enabled) VALUES ('e2e-reportit', 'e2e', ?)", [$enabled]);

@@ -217,7 +217,7 @@ function standard(): void {
 
 	if (get_request_var('type') == '-1') {
 		$sql_where .= " AND a.public = 'on'";
-	} elseif (get_request_var('type') == '0') {
+	} else {
 		$sql_where .= ' AND a.user_id= ?';
 		$sql_params[] = $myId;
 	}
