@@ -300,29 +300,32 @@ function reportit_get_data_item(int $id, int $report_id): array {
 
 /**
  * Bulk-updates the timespan fields (start/end day and time, timezone)
- * on all of a report's data items from a single reference item's
- * values. Called from the report's items tab 'apply to all' action.
+ * on all of a report's data items from the stored values of one of them.
+ * Writes nothing if the report does not have that item. Called from the
+ * report's items tab 'copy settings' action.
  *
- * @param int    $id              The report id whose data items should
- *                                be updated.
- * @param string $reference_items A serialized array whose first
- *                                element supplies the reference
- *                                timespan values.
+ * @param int $id           The report id whose data items should be
+ *                          updated.
+ * @param int $reference_id The id of the data item to copy from.
  *
- * @return void
+ * @return bool True if the settings were copied.
  */
-function api_reportit_update_data_source(int $id, string $reference_items): void {
-	$reference_items = unserialize(stripslashes($reference_items), ['allowed_classes' => false]);
+function api_reportit_update_data_source(int $id, int $reference_id): bool {
+	$reference = reportit_get_data_item($reference_id, $id);
 
-	db_execute_prepared('UPDATE plugin_reportit_data_items
+	if (!cacti_sizeof($reference)) {
+		return false;
+	}
+
+	return (bool) db_execute_prepared('UPDATE plugin_reportit_data_items
 		SET start_day = ?, end_day = ?, start_time = ?, end_time = ?, timezone = ?
 		WHERE report_id = ?',
 		[
-			$reference_items[0]['start_day'],
-			$reference_items[0]['end_day'],
-			$reference_items[0]['start_time'],
-			$reference_items[0]['end_time'],
-			$reference_items[0]['timezone'],
+			$reference['start_day'],
+			$reference['end_day'],
+			$reference['start_time'],
+			$reference['end_time'],
+			$reference['timezone'],
 			$id
 		]
 	);

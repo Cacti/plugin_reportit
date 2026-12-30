@@ -1835,6 +1835,10 @@ msgid "Data Sources on Devices that you or the owner of the report may not view 
 msgstr ""
 
 #: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
+
+#: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
 msgstr ""
 

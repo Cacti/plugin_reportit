@@ -691,6 +691,57 @@ describe('the devices a report may use', function () {
 			->and((int) reportit_e2e_cell('SELECT state FROM plugin_reportit_reports WHERE id = ?', [$this->report]))->toBe(0);
 	});
 
+	it('copies the settings of the chosen item, whatever its name and subhead hold', function () {
+		reportit_e2e_add_items($this->report, [990201, 990203]);
+		reportit_e2e_exec("UPDATE data_template_data SET name_cache = 'Bob\\'s \"link\"' WHERE local_data_id = 990201");
+		reportit_e2e_exec("UPDATE plugin_reportit_data_items SET description = 'it\\'s <b>bold</b>', start_day = 'Tuesday', end_day = 'Friday', start_time = '08:00:00', end_time = '17:00:00', timezone = 'GMT+1' WHERE id = 990201 AND report_id = ?", [$this->report]);
+
+		$page = reportit_e2e_item_action('e2e_reportit_owner', $this->report, '2', ['chk_990201' => 'on']);
+
+		// post the fields as a browser reads them from the page
+		preg_match_all("/<input type='hidden' name='([^']*)' value='([^']*)'>/", $page['body'], $inputs);
+
+		expect($page['body'])->toContain(htmlspecialchars('Bob\'s "link"', ENT_QUOTES | ENT_HTML5))->not->toContain('<b>bold</b>');
+
+		reportit_e2e_item_action('e2e_reportit_owner', $this->report, '2', array_map('html_entity_decode', array_combine($inputs[1], $inputs[2])));
+
+		expect(reportit_e2e_rows('SELECT start_day, end_day, start_time, end_time, timezone FROM plugin_reportit_data_items WHERE report_id = ? AND id = 990203', [$this->report])[0])
+			->toBe(['start_day' => 'Tuesday', 'end_day' => 'Friday', 'start_time' => '08:00:00', 'end_time' => '17:00:00', 'timezone' => 'GMT+1']);
+	});
+
+	it('copies nothing from an item the report does not have', function () {
+		reportit_e2e_add_items($this->report, [990201]);
+
+		$page = reportit_e2e_item_action('e2e_reportit_owner', $this->report, '2', ['chk_990203' => 'on']);
+
+		reportit_e2e_item_action('e2e_reportit_owner', $this->report, '2', ['selected_items' => serialize(['990203']), 'reference_item' => '990203']);
+
+		expect($page['body'])->toContain('is not part of the Report')->not->toContain("value='Continue'")
+			->and(reportit_e2e_rows('SELECT start_day, end_day FROM plugin_reportit_data_items WHERE report_id = ?', [$this->report])[0])->toBe(['start_day' => 'Monday', 'end_day' => 'Sunday']);
+	});
+
+	it('saves the settings of an item the report has and of no other', function (int $item, array $expected) {
+		reportit_e2e_add_items($this->report, [990201]);
+
+		reportit_e2e_client('e2e_reportit_owner')->post('/plugins/reportit/reportit.php', [
+			'action'                 => 'save',
+			'tab'                    => 'items',
+			'save_component_rrdlist' => '1',
+			'id'                     => (string) $item,
+			'report_id'              => (string) $this->report,
+			'start_day'              => '1',
+			'end_day'                => '6',
+			'start_time'             => '0',
+			'end_time'               => '0',
+			'subhead'                => '',
+		]);
+
+		expect(array_column(reportit_e2e_rows('SELECT id, start_day FROM plugin_reportit_data_items WHERE report_id = ?', [$this->report]), 'start_day', 'id'))->toBe($expected);
+	})->with([
+		'an item of the report' => [990201, [990201 => 'Tuesday']],
+		'another data source'   => [990202, [990201 => 'Monday']],
+	]);
+
 	it('offers a user as the owner of a report through an enabled group only', function (string $enabled, bool $offered) {
 		reportit_e2e_exec("INSERT INTO user_auth (username, realm) VALUES ('e2e_reportit_member', 0)");
 		reportit_e2e_exec("INSERT INTO user_auth_group (name, description, enabled) VALUES ('e2e-reportit', 'e2e', ?)", [$enabled]);

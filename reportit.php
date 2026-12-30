@@ -670,6 +670,11 @@ function form_save(): void {
 
 	my_report($checked_id);
 
+	// a data item is changed here, never added
+	if ($post['tab'] == 'items' && !cacti_sizeof(reportit_get_data_item((int) ($post['id'] ?? 0), $checked_id))) {
+		die_html_custom_error(__('Permission denied', 'reportit'), true);
+	}
+
 	if (!re_owner()) {
 		die_html_custom_error(__('Not Authorized', 'reportit'), true); // this should normally done by Cacti itself
 	}
@@ -2039,7 +2044,9 @@ function form_actions(): void {
 				raise_message('reportit_not_added', __('Data Sources on Devices that you or the owner of the report may not view were not added.', 'reportit'), MESSAGE_LEVEL_WARN);
 			}
 		} elseif (get_request_var('drp_action') == '2') { // Copy RRD's reference settings to all other RRDs
-			api_reportit_update_data_source(get_request_var('id'), get_request_var('reference_items'));
+			if (!api_reportit_update_data_source((int) get_request_var('id'), (int) get_filter_request_var('reference_item'))) {
+				raise_message('reportit_not_copied', __('The settings were not copied, because the selected Data Source is not part of the Report.', 'reportit'), MESSAGE_LEVEL_ERROR);
+			}
 		}
 
 		header('Location: reportit.php?action=report_edit&tab=items&id=' . get_request_var('id'));
@@ -2199,32 +2206,30 @@ function form_actions(): void {
 			// Select the first selected checkbox as reference. The others will be ignored.
 			// Fetch first's settings
 
-			if (isset($rrd_ids[0])) {
-				$rrd_settings = db_fetch_assoc_prepared('SELECT b.name_cache, a.*
-					FROM plugin_reportit_data_items AS a
-					LEFT JOIN data_template_data AS b
-					ON b.local_data_id = a.id
-					WHERE a.id = ?
-					AND a.report_id = ?',
-					[$rrd_ids[0], get_request_var('id')]);
+			$rrd_settings = reportit_get_data_item((int) ($rrd_ids[0] ?? 0), (int) get_request_var('id'));
 
+			if (cacti_sizeof($rrd_settings)) {
 				print "<tr><td class='textArea'>
 					<p>" . __('Click \'Continue\' to Copy the Settings to the other Data Sources.', 'reportit') . '</p>';
 
 				print __('Selected Data Source as Reference:', 'reportit');
 
 				print '<b><br>&#160' . html_escape($ds_list[0]) . '</b><p></p>';
-				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . $rrd_settings[0]['timezone'] . '</b><p></p>';
-				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_day'] . '-' . $rrd_settings[0]['end_day']) . '</b><p></p>';
-				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_time'] . '-' . $rrd_settings[0]['end_time']) . '</b><p></p>';
+				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . html_escape($rrd_settings['timezone']) . '</b><p></p>';
+				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . html_escape($rrd_settings['start_day'] . '-' . $rrd_settings['end_day']) . '</b><p></p>';
+				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . html_escape($rrd_settings['start_time'] . '-' . $rrd_settings['end_time']) . '</b><p></p>';
 
 				print '</td></tr>';
+			} elseif (cacti_sizeof($ds_list)) {
+				print "<tr><td class='odd'><span class='textError'>" . __('The settings were not copied, because the selected Data Source is not part of the Report.', 'reportit') . '</span></td></tr>';
 			}
 		}
 
 		if (empty($ds_list)) {
 			print "<tr><td class='odd''><span class='textError'>" . __('You must select at least one Report.', 'reportit') . '</span></td></tr>';
 
+			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>";
+		} elseif (get_request_var('drp_action') == '2' && !cacti_sizeof($rrd_settings)) {
 			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>";
 		} else {
 			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>&nbsp;
@@ -2237,7 +2242,7 @@ function form_actions(): void {
 				<input type='hidden' name='action' value='actions'>
 				<input type='hidden' name='selected_items' value='" . serialize($rrd_ids) . "'>
 				<input type='hidden' name='tab' value='items'>
-				<input type='hidden' name='reference_items' value='" . (isset($rrd_settings) ? serialize($rrd_settings) : '') . "'>
+				<input type='hidden' name='reference_item' value='" . (int) ($rrd_settings['id'] ?? 0) . "'>
 				<input type='hidden' name='drp_action' value='" . get_request_var('drp_action') . "'>
 				$save_html
 			</td>

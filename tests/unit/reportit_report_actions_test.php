@@ -56,6 +56,25 @@ describe('the data items of a report', function () {
 		return array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => preg_match('/^\s*(UPDATE|REPLACE)/', $call['sql']) === 1));
 	}
 
+	it('copies the stored settings of an item of the report', function () {
+		expect(api_reportit_update_data_source(3, 11))->toBeTrue()
+			->and(reportit_test_item_writes()[0]['params'])->toBe(['Tuesday', 'Friday', '08:00:00', '17:00:00', 'GMT', 3]);
+	});
+
+	it('writes nothing when the report does not have the item', function () {
+		expect(api_reportit_update_data_source(3, 12))->toBeFalse()
+			->and(reportit_test_item_writes())->toBe([]);
+	});
+
+	it('turns the graph permissions on when a report gets a new owner', function () {
+		api_reportit_take_ownership(3, 6);
+
+		$write = reportit_test_item_writes()[0];
+
+		expect($write['sql'])->toContain("graph_permission = 'on'")
+			->and($write['params'])->toBe([6, 3]);
+	});
+
 	it('adds the data sources that may be added and tells when some were not', function (array $selected, array $addable, bool $all, int $writes) {
 		$GLOBALS['__test_db_fetch_assoc_prepared'] = fn ($sql, $params) => array_map(fn ($id) => ['id' => $id], $addable);
 
