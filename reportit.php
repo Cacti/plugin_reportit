@@ -1389,8 +1389,8 @@ function report_edit(): void {
 			}
 
 			// the names of data sources are shown and searched only on Devices the user may view
-			$user_sql  = reportit_device_sql((int) my_id(), 'dl.host_id');
-			$owner_sql = reportit_report_device_sql((int) get_request_var('id'), 'dl.host_id');
+			$user_sql  = reportit_device_sql((int) my_id(), 'dl');
+			$owner_sql = reportit_report_device_sql((int) get_request_var('id'), 'dl');
 
 			if ($report_data['data_source_filter'] != '') {
 				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " (dtd.name_cache LIKE ? OR NOT ($user_sql))";

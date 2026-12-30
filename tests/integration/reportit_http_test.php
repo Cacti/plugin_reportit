@@ -443,6 +443,7 @@ describe('the devices a report may use', function () {
 		$this->owner    = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_owner']);
 		$this->admin    = (int) reportit_e2e_cell('SELECT id FROM user_auth WHERE username = ?', ['e2e_reportit_admin']);
 		$this->report   = reportit_e2e_make_report('e2e-reportit-devices', $this->owner, $this->template);
+		$this->method   = reportit_e2e_rows("SELECT value FROM settings WHERE name = 'graph_auth_method'");
 
 		foreach ([990201 => 'e2e-open', 990202 => 'e2e-closed', 990203 => 'e2e-spare'] as $id => $name) {
 			reportit_e2e_exec("INSERT INTO host (id, description, hostname) VALUES (?, ?, 'localhost')", [$id, $name]);
@@ -460,7 +461,10 @@ describe('the devices a report may use', function () {
 
 		reportit_e2e_exec('DROP TABLE IF EXISTS plugin_reportit_results_' . $this->report);
 		reportit_e2e_exec('DELETE FROM host WHERE id BETWEEN 990201 AND 990203');
-		reportit_e2e_exec('DELETE FROM data_local WHERE id BETWEEN 990201 AND 990203');
+		reportit_e2e_exec('DELETE FROM data_local WHERE id BETWEEN 990201 AND 990204');
+		reportit_e2e_exec('DELETE FROM graph_local WHERE id = 990204');
+		reportit_e2e_exec('DELETE FROM graph_templates_graph WHERE local_graph_id = 990204');
+		reportit_e2e_exec('DELETE FROM graph_templates_item WHERE local_graph_id = 990204');
 		reportit_e2e_exec('DELETE FROM data_template_data WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
 		reportit_e2e_exec("DELETE FROM user_auth_group WHERE name = 'e2e-reportit'");
 		reportit_e2e_exec('DELETE FROM user_auth_group_members WHERE user_id = ?', [$this->owner]);
@@ -468,6 +472,12 @@ describe('the devices a report may use', function () {
 
 		reportit_e2e_limit_devices($this->owner, null);
 		reportit_e2e_limit_devices($this->admin, null);
+
+		reportit_e2e_exec("DELETE FROM settings WHERE name = 'graph_auth_method'");
+
+		foreach ($this->method as $setting) {
+			reportit_e2e_exec("INSERT INTO settings (name, value) VALUES ('graph_auth_method', ?)", [$setting['value']]);
+		}
 	});
 
 	/**
@@ -685,6 +695,89 @@ describe('the devices a report may use', function () {
 
 		expect((int) $report['user_id'])->toBe($this->admin)
 			->and($report['graph_permission'])->toBe('on');
+	});
+
+	/**
+	 * Adds a data source without a device, and a graph that shows it.
+	 *
+	 * @return int The id of the data source, which is also the id of the graph.
+	 */
+	function reportit_e2e_make_deviceless_graph(): int {
+		$id = 990204;
+
+		reportit_e2e_exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (?, ?, 0)', [$id, REPORTIT_E2E_DATA_TEMPLATE]);
+		reportit_e2e_exec("INSERT INTO data_template_data (local_data_id, data_template_id, name, name_cache) VALUES (?, ?, 'e2e', 'e2e-deviceless')", [$id, REPORTIT_E2E_DATA_TEMPLATE]);
+		reportit_e2e_exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (?, ?, ?, 'rit_e2e_out')", [$id, $id, REPORTIT_E2E_DATA_TEMPLATE]);
+		reportit_e2e_exec("INSERT INTO graph_local (id, graph_template_id, host_id) VALUES (?, 990205, 0)", [$id]);
+		reportit_e2e_exec("INSERT INTO graph_templates_graph (local_graph_id, graph_template_id, title, title_cache) VALUES (?, 990205, 'e2e', 'e2e')", [$id]);
+		reportit_e2e_exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (?, 990205, ?)', [$id, $id]);
+
+		return $id;
+	}
+
+	it('uses a data source without a device when Cacti shows its graph to the user', function (int $method) {
+		$id    = reportit_e2e_make_deviceless_graph();
+		$shown = [];
+
+		reportit_e2e_exec("REPLACE INTO settings (name, value) VALUES ('graph_auth_method', ?)", [$method]);
+
+		// the default policies for graphs, devices and graph templates, then the exceptions as type => item
+		foreach ([
+			'an exception for a device'               => [[1, 1, 1], [3 => 990202]],
+			'only the listed devices'                 => [[1, 2, 1], [3 => 990201]],
+			'an exception for the graph'              => [[1, 1, 1], [1 => $id]],
+			'exceptions for the graph and a device'   => [[1, 1, 1], [1 => $id, 3 => 990202]],
+			'exceptions of every type'                => [[1, 1, 1], [1 => $id, 3 => 990202, 4 => 990205]],
+			'nothing'                                 => [[2, 2, 2], []],
+			'only the listed graph'                   => [[2, 2, 2], [1 => $id]],
+			'only the listed device'                  => [[2, 2, 2], [3 => 990201]],
+			'only the listed graph template'          => [[2, 2, 2], [4 => 990205]],
+			'only the listed device and its template' => [[2, 2, 2], [3 => 990201, 4 => 990205]],
+		] as $case => [$policies, $exceptions]) {
+			reportit_e2e_exec('UPDATE user_auth SET policy_graphs = ?, policy_hosts = ?, policy_graph_templates = ? WHERE id = ?', [...$policies, $this->owner]);
+			reportit_e2e_exec('DELETE FROM user_auth_perms WHERE user_id = ?', [$this->owner]);
+
+			foreach ($exceptions as $type => $item) {
+				reportit_e2e_exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, ?)', [$this->owner, $item, $type]);
+			}
+
+			$run = reportit_e2e_cli(['user' => $this->owner, 'graphs' => [$id], 'data_sources' => [$id]]);
+
+			expect($run['json'])->toBeArray($run['output'])
+				->and($run['json']['data_sources'])->toBe($run['json']['graphs'], $case);
+
+			$shown[$case] = $run['json']['graphs'] === [$id];
+		}
+
+		// both outcomes have to occur
+		expect($shown['an exception for a device'])->toBeTrue()
+			->and($shown['nothing'])->toBeFalse();
+	})->with(['permissive' => 1, 'restrictive' => 2, 'device based' => 3, 'graph template based' => 4]);
+
+	it('uses a data source without a device or a graph for a user who may view every graph', function () {
+		reportit_e2e_exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (990204, ?, 0)', [REPORTIT_E2E_DATA_TEMPLATE]);
+		reportit_e2e_exec('UPDATE user_auth SET policy_graphs = 1 WHERE id = ?', [$this->owner]);
+
+		$args = ['user' => $this->owner, 'graphs' => [990204], 'data_sources' => [990201, 990202, 990204]];
+
+		expect(reportit_e2e_cli($args)['json']['data_sources'])->toContain(990204);
+
+		reportit_e2e_limit_devices($this->owner, [990201]);
+
+		expect(reportit_e2e_cli($args)['json']['data_sources'])->toBe([990201]);
+	});
+
+	it('runs a report with a data source without a device for an owner with a device exception', function () {
+		$id = reportit_e2e_make_deviceless_graph();
+
+		reportit_e2e_limit_devices($this->owner, null);
+		reportit_e2e_exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, 990202, 3)', [$this->owner]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET autorrdlist = 'on' WHERE id = ?", [$this->report]);
+
+		reportit_e2e_run($this->report);
+
+		expect(reportit_e2e_items($this->report))->toContain($id)
+			->and(array_map('intval', array_column(reportit_e2e_rows('SELECT id FROM plugin_reportit_results_' . $this->report), 'id')))->toContain($id);
 	});
 
 	it('leaves items on other devices out of a run and keeps them in the report', function () {

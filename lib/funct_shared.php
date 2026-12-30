@@ -1690,17 +1690,18 @@ function import_template($report_template, int $data_template_id): array {
 }
 
 /**
- * Returns the SQL condition for the devices a user may view under Cacti's
- * graph permissions, for a query that has the device id in one of its columns.
- * Called wherever data sources are listed for, or used on behalf of, a user.
+ * Returns the SQL condition for the data sources a user may view under Cacti's
+ * graph permissions: those on a device the user may view and, without a device,
+ * those in a graph Cacti shows to the user. Called wherever data sources are
+ * listed for, or used on behalf of, a user.
  *
  * @param int    $user_id The user id.
- * @param string $column  The column with the device id, such as dl.host_id.
+ * @param string $alias   The alias of the data_local table in the query.
  *
  * @return string The condition; one that is always true for a user who may
  *                view every device, and never true for an unknown user.
  */
-function reportit_device_sql(int $user_id, string $column): string {
+function reportit_device_sql(int $user_id, string $alias): string {
 	if (read_config_option('auth_method') == '0') {
 		return '1 = 1';
 	}
@@ -1713,7 +1714,10 @@ function reportit_device_sql(int $user_id, string $column): string {
 		return '1 = 1';
 	}
 
-	return $column . ' IN (SELECT h.id
+	$graph_auth_method = read_config_option('graph_auth_method');
+	$policies          = get_policies($user_id);
+
+	$devices = 'SELECT h.id
 		FROM host AS h
 		LEFT JOIN graph_local AS gl
 		ON h.id = gl.host_id
@@ -1721,7 +1725,22 @@ function reportit_device_sql(int $user_id, string $column): string {
 		ON gt.id = gl.graph_template_id
 		LEFT JOIN host_template AS ht
 		ON h.host_template_id = ht.id
-		' . get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), "WHERE h.deleted = ''") . ')';
+		' . get_policy_where($graph_auth_method, $policies, "WHERE h.deleted = ''");
+
+	// as get_allowed_graphs(); a data source in no graph passes when the user may view every graph
+	$deviceless = 'SELECT dg.id
+		FROM data_local AS dg
+		LEFT JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dg.id
+		LEFT JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		LEFT JOIN graph_local AS gl
+		ON gl.id = gti.local_graph_id
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
+		' . get_policy_where($graph_auth_method, $policies, "WHERE dg.host_id = 0 AND (h.id IS NULL OR h.deleted = '')");
+
+	return "($alias.host_id IN ($devices) OR ($alias.host_id = 0 AND $alias.id IN ($deviceless)))";
 }
 
 /**
@@ -1731,11 +1750,11 @@ function reportit_device_sql(int $user_id, string $column): string {
  * data sources are offered or added on the pages.
  *
  * @param int    $report_id The report id.
- * @param string $column    The column with the device id, such as dl.host_id.
+ * @param string $alias     The alias of the data_local table in the query.
  *
  * @return string The condition, see reportit_device_sql().
  */
-function reportit_report_device_sql(int $report_id, string $column): string {
+function reportit_report_device_sql(int $report_id, string $alias): string {
 	$report = db_fetch_row_prepared('SELECT user_id, graph_permission
 		FROM plugin_reportit_reports
 		WHERE id = ?',
@@ -1747,7 +1766,7 @@ function reportit_report_device_sql(int $report_id, string $column): string {
 		return '1 = 1';
 	}
 
-	return reportit_device_sql($owner, $column);
+	return reportit_device_sql($owner, $alias);
 }
 
 /**
@@ -1765,7 +1784,7 @@ function reportit_usable_data_items(int $report_id): array {
 		LEFT JOIN data_local AS dl
 		ON dl.id = di.id
 		WHERE di.report_id = ?
-		AND (dl.id IS NULL OR ' . reportit_report_device_sql($report_id, 'dl.host_id') . ')',
+		AND (dl.id IS NULL OR ' . reportit_report_device_sql($report_id, 'dl') . ')',
 		[$report_id]);
 
 	return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id'));
@@ -1792,8 +1811,8 @@ function reportit_addable_data_sources(int $report_id, array $ids, int $user_id)
 	$rows = db_fetch_assoc_prepared('SELECT dl.id
 		FROM data_local AS dl
 		WHERE dl.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
-		AND ' . reportit_device_sql($user_id, 'dl.host_id') . '
-		AND ' . reportit_report_device_sql($report_id, 'dl.host_id'),
+		AND ' . reportit_device_sql($user_id, 'dl') . '
+		AND ' . reportit_report_device_sql($report_id, 'dl'),
 		$ids);
 
 	return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id'));
@@ -1814,7 +1833,7 @@ function reportit_data_source_name(int $id, int $user_id): string {
 		INNER JOIN data_local AS dl
 		ON dl.id = dtd.local_data_id
 		WHERE dtd.local_data_id = ?
-		AND ' . reportit_device_sql($user_id, 'dl.host_id'),
+		AND ' . reportit_device_sql($user_id, 'dl'),
 		[$id]);
 
 	return is_string($name) && $name != '' ? $name : __('Restricted', 'reportit');

@@ -1190,7 +1190,7 @@ function autorrdlist($reportid): void {
 	$sql .= ' AND a.local_data_id IN (
 		SELECT dl.id
 		FROM data_local AS dl
-		WHERE ' . reportit_report_device_sql((int) $reportid, 'dl.host_id') . ')';
+		WHERE ' . reportit_report_device_sql((int) $reportid, 'dl') . ')';
 
 	$sql .= ' ORDER BY a.name_cache';
 

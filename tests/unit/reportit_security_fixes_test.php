@@ -509,20 +509,20 @@ describe('the devices a user or a report may use', function () {
 	});
 
 	it('uses the graph permissions of the user', function () {
-		expect(reportit_device_sql(4, 'dl.host_id'))->toBe('1 = 1')
-			->and(reportit_device_sql(5, 'dl.host_id'))->toStartWith('dl.host_id IN (SELECT h.id')->toContain("h.deleted = ''")->toContain('user_id = 5')
-			->and(reportit_device_sql(9, 'dl.host_id'))->toBe('1 = 0')
-			->and(reportit_device_sql(0, 'dl.host_id'))->toBe('1 = 0');
+		expect(reportit_device_sql(4, 'dl'))->toBe('1 = 1')
+			->and(reportit_device_sql(5, 'dl'))->toStartWith('(dl.host_id IN (SELECT h.id')->toContain("h.deleted = ''")->toContain('dl.host_id = 0')->toContain('user_id = 5')
+			->and(reportit_device_sql(9, 'dl'))->toBe('1 = 0')
+			->and(reportit_device_sql(0, 'dl'))->toBe('1 = 0');
 
 		$this->auth_method = '0';
 
-		expect(reportit_device_sql(5, 'dl.host_id'))->toBe('1 = 1');
+		expect(reportit_device_sql(5, 'dl'))->toBe('1 = 1');
 	});
 
 	it('uses the graph permissions of the report owner, unless a report manager turned that off', function (mixed $report, string $expected) {
 		$this->report = $report;
 
-		expect(reportit_report_device_sql(3, 'dl.host_id'))->toContain($expected);
+		expect(reportit_report_device_sql(3, 'dl'))->toContain($expected);
 	})->with([
 		'on'                   => [['user_id' => '5', 'graph_permission' => 'on'], 'user_id = 5'],
 		'off'                  => [['user_id' => '5', 'graph_permission' => ''], 'user_id = 5'],
