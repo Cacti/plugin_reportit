@@ -180,22 +180,30 @@ describe('storing the report results', function () {
 		unset($GLOBALS['__test_db_fetch_assoc']);
 	});
 
-	it('sends nothing and plans no retry when the owner may not view any of the results', function () {
-		$GLOBALS['__test_db_fetch_assoc']        = fn ($sql) => [];
-		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => strpos($sql, 'user_auth') !== false ? [] : ['id' => 3, 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None'];
-		$GLOBALS['__test_db_calls']              = [];
-		$GLOBALS['__test_cacti_log']             = [];
-		$GLOBALS['__test_sql_saves']             = [];
+	it('sends nothing, plans no retry and logs the reason when no result may be sent', function (string $owner, string $message) {
+		$GLOBALS['__test_db_fetch_assoc']         = fn ($sql) => [];
+		$GLOBALS['__test_db_fetch_row_prepared']  = fn ($sql, $params) => strpos($sql, 'user_auth') !== false ? [] : ['id' => 3, 'user_id' => '7', 'graph_permission' => 'on', 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None'];
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => $owner;
+		$GLOBALS['__test_db_calls']               = [];
+		$GLOBALS['__test_cacti_log']              = [];
+		$GLOBALS['__test_sql_saves']              = [];
 
 		$result = reportit_prepare_store_report_results(3, 8, time());
 
 		$GLOBALS['__test_db_fetch_row_prepared'] = null;
 
+		unset($GLOBALS['__test_db_fetch_cell_prepared']);
+
+		$writes = array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared');
+
 		expect($result)->toBe('')
 			->and($GLOBALS['__test_sql_saves'])->toBe([])
-			->and(end($GLOBALS['__test_db_calls'])['sql'])->toContain('SET retry_count = 0, retry_time = 0')
-			->and($GLOBALS['__test_cacti_log'])->toBe(['NOTE: ReportIt Report 3 was not sent, because its owner may not view the Devices of its results. No retry is planned.']);
-	});
+			->and(end($writes)['sql'])->toContain('SET retry_count = 0, retry_time = 0')
+			->and($GLOBALS['__test_cacti_log'])->toBe([$message]);
+	})->with([
+		'the owner may view none of them' => ['7', 'NOTE: ReportIt Report 3 was not sent, because it has no results that its owner may view. No retry is planned.'],
+		'the owner was deleted'           => ['', 'NOTE: Report 3 was not run or sent, because its owner, the user with the id 7, was deleted. A report manager has to take ownership of it or give it another owner.'],
+	]);
 
 	it('hands the report to the report queue for its notifications', function () {
 		if (!defined('CACTI_VERSION')) {

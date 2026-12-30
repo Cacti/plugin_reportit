@@ -54,6 +54,27 @@ function create_result_table(int $report_id, array $skipped = []): void {
 }
 
 /**
+ * Checks whether the owner of a report was deleted, and tells the
+ * administrator in the log what to do. Such a report may use no device, unless
+ * Cacti runs without authentication. Called before a report is calculated and
+ * when it has no results to send.
+ *
+ * @param int $report_id The plugin_reportit_reports id.
+ * @param int $owner     The user id of the owner.
+ *
+ * @return bool True if the owner was deleted.
+ */
+function reportit_owner_was_deleted(int $report_id, int $owner): bool {
+	if (read_config_option('auth_method') == '0' || reportit_user_exists($owner)) {
+		return false;
+	}
+
+	cacti_log("NOTE: Report $report_id was not run or sent, because its owner, the user with the id $owner, was deleted. A report manager has to take ownership of it or give it another owner.", false, 'REPORTIT');
+
+	return true;
+}
+
+/**
  * Removes data items from the definitions of a report run. runtime() reads the
  * items, their high speed counters and their maxima by position, so all three
  * lists keep the same order.
@@ -758,7 +779,9 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 
 	// the permissions of the owner may have changed since the results were stored
 	if ($data['report_results'] === []) {
-		cacti_log("NOTE: ReportIt Report $report_id was not sent, because its owner may not view the Devices of its results. No retry is planned.", false, 'REPORTIT');
+		if (!reportit_owner_was_deleted($report_id, (int) ($report['user_id'] ?? 0))) {
+			cacti_log("NOTE: ReportIt Report $report_id was not sent, because it has no results that its owner may view. No retry is planned.", false, 'REPORTIT');
+		}
 
 		reportit_clear_retry($report_id);
 

@@ -517,7 +517,7 @@ describe('the devices a report may use', function () {
 		$table  = 'plugin_reportit_results_' . $report;
 
 		reportit_e2e_exec("UPDATE plugin_reportit_measurands SET visible = 'on', data_precision = 2 WHERE id = ?", [$metric]);
-		reportit_e2e_exec("UPDATE plugin_reportit_reports SET ds_description = 'rit_e2e_out', rs_def = ?, last_started = '2026-01-03 06:00:00', start_date = '2026-01-01', end_date = '2026-01-02' WHERE id = ?", [$metric . '-1', $report]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET ds_description = 'rit_e2e_out', rs_def = ?, last_started = '2026-01-03 06:00:00', last_runtime = 77, start_date = '2026-01-01', end_date = '2026-01-02' WHERE id = ?", [$metric . '-1', $report]);
 		reportit_e2e_exec("DROP TABLE IF EXISTS $table");
 		reportit_e2e_exec("CREATE TABLE $table (id INT NOT NULL PRIMARY KEY, rit_e2e_out__$metric DOUBLE)");
 
@@ -885,10 +885,11 @@ describe('the devices a report may use', function () {
 		reportit_e2e_make_results($this->report, $this->template, [990202 => 73.75]);
 
 		$output = reportit_e2e_run($this->report);
-		$report = reportit_e2e_rows('SELECT state, last_started FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
+		$report = reportit_e2e_rows('SELECT state, last_started, last_runtime FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
 
 		expect((int) $report['state'])->toBe(0, $output)
 			->and($report['last_started'])->toBe('2026-01-03 06:00:00')
+			->and((float) $report['last_runtime'])->toBe(77.0)
 			->and(reportit_e2e_items($this->report))->toBe([990202]);
 
 		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, []);
@@ -903,11 +904,12 @@ describe('the devices a report may use', function () {
 
 		$output = reportit_e2e_run($this->report);
 		$log    = (string) file_get_contents(reportit_e2e_config()['cacti'] . '/log/cacti.log');
-		$report = reportit_e2e_rows('SELECT state, last_started FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
+		$report = reportit_e2e_rows('SELECT state, last_started, last_runtime FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
 
-		expect($log)->toContain('NOTE: Report ' . $this->report . ' was not run, because its owner, the user with the id 990299, was deleted. A report manager has to take ownership of it or give it another owner.')
+		expect($log)->toContain('NOTE: Report ' . $this->report . ' was not run or sent, because its owner, the user with the id 990299, was deleted. A report manager has to take ownership of it or give it another owner.')
 			->and((int) $report['state'])->toBe(0, $output)
 			->and($report['last_started'])->toBe('2026-01-03 06:00:00')
+			->and((float) $report['last_runtime'])->toBe(77.0)
 			->and(reportit_e2e_items($this->report))->toBe([990201])
 			->and((int) reportit_e2e_cell("SELECT COUNT(*) FROM processes WHERE tasktype = 'reportit' AND taskid = ?", [$this->report]))->toBe(0);
 

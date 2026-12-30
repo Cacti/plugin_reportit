@@ -233,17 +233,18 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 
 	cacti_log("REPORTIT STATS: Time:$time Report:'{$report['name']}' Id:$report_id Emails:$email_counter Exports:$export_counter PeakMemory:{$usage['peak']}", $run_verb, 'SYSTEM');
 
-	// the last run is the one the stored results are from
-	db_execute_prepared('UPDATE plugin_reportit_reports
-		SET last_started = IF(?, ?, last_started), last_runtime = ?
-		WHERE id = ?',
-		[
-			$calculated ? 1 : 0,
-			date('Y-m-d H:i:s', $start_time),
-			$end - $start,
-			$report_id
-		]
-	);
+	// a run the permissions of the owner stopped leaves the data of the last run as it is
+	if ($calculated) {
+		db_execute_prepared('UPDATE plugin_reportit_reports
+			SET last_started = ?, last_runtime = ?
+			WHERE id = ?',
+			[
+				date('Y-m-d H:i:s', $start_time),
+				$end - $start,
+				$report_id
+			]
+		);
+	}
 
 	exit(0);
 }
@@ -417,9 +418,7 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	}
 
 	// ----- A report without an owner may use no device, so it keeps its last results -----
-	if (read_config_option('auth_method') != '0' && !reportit_user_exists((int) $report_settings['user_id'])) {
-		cacti_log('NOTE: Report ' . $report_id . ' was not run, because its owner, the user with the id ' . $report_settings['user_id'] . ', was deleted. A report manager has to take ownership of it or give it another owner.', false, 'REPORTIT');
-
+	if (reportit_owner_was_deleted((int) $report_id, (int) $report_settings['user_id'])) {
 		return reportit_run_skipped((int) $report_id);
 	}
 

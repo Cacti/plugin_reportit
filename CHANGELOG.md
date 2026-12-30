@@ -15,8 +15,8 @@
 * issue#208: Take the last full week for "Last Week (Mon - Sun)" when a report runs on a Sunday, where it took the current week
 * issue#208: Style the data source link of the report list, and turn the metric rounding on again when a data type that uses it is chosen
 * issue#208: List, add and use only data sources that the owner of a report may view: on the pages, in automatic lists and when a report runs; a data item the owner may not view stays in the report, is marked in the list and is left out of the results
-* issue#208: Show, export and mail the stored results of a report only for devices its owner may view at that time, also when a mail is sent again; nothing is deleted, so the results are shown again with the permission, and a run that may use no data item keeps the time of the last run
-* issue#208: Use a data source without a device when Cacti shows one of its graphs to the owner of the report
+* issue#208: Show, export and mail the stored results of a report only for devices its owner may view at that time, also when a mail is sent again; hiding results deletes nothing, a later run stores only the results it may use, and a run that may use no data item keeps the results and the time of the last run
+* issue#208: Use a data source without a device when Cacti shows one of its graphs to the owner of the report, and list such data sources in the data items of a report
 * issue#208: Name a report whose owner was deleted in the Cacti log instead of running it. Upgrade note: such a report is no longer run and its results are not shown until a report manager takes ownership of it or gives it another owner
 * issue#208: Show the names of data sources on the data item pages of a report only when the current user may view them; whoever may open a report sees the names in its results
 * issue#208: Let only a report manager turn off "Enable Use of Graph Permissions", which had no effect before, and only for a report that a report manager owns; the report then uses the data sources of every device, and everyone who may open or receive it sees them. Taking ownership of a report turns it on
