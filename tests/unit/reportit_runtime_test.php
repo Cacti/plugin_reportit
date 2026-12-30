@@ -164,7 +164,39 @@ describe('parsing rrdtool fetch output', function () {
 	});
 });
 
+/**
+ * Gives every report one stored result.
+ */
+function reportit_test_store_result(): void {
+	$GLOBALS['__test_db_fetch_assoc'] = fn ($sql) => strpos($sql, 'plugin_reportit_results_') !== false ? [['id' => '11']] : [];
+}
+
 describe('storing the report results', function () {
+	beforeEach(function () {
+		reportit_test_store_result();
+	});
+
+	afterEach(function () {
+		unset($GLOBALS['__test_db_fetch_assoc']);
+	});
+
+	it('sends nothing and plans no retry when the owner may not view any of the results', function () {
+		$GLOBALS['__test_db_fetch_assoc']        = fn ($sql) => [];
+		$GLOBALS['__test_db_fetch_row_prepared'] = fn ($sql, $params) => strpos($sql, 'user_auth') !== false ? [] : ['id' => 3, 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None'];
+		$GLOBALS['__test_db_calls']              = [];
+		$GLOBALS['__test_cacti_log']             = [];
+		$GLOBALS['__test_sql_saves']             = [];
+
+		$result = reportit_prepare_store_report_results(3, 8, time());
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = null;
+
+		expect($result)->toBe('')
+			->and($GLOBALS['__test_sql_saves'])->toBe([])
+			->and(end($GLOBALS['__test_db_calls'])['sql'])->toContain('SET retry_count = 0, retry_time = 0')
+			->and($GLOBALS['__test_cacti_log'])->toBe(['NOTE: ReportIt Report 3 was not sent, because its owner may not view the Devices of its results. No retry is planned.']);
+	});
+
 	it('hands the report to the report queue for its notifications', function () {
 		if (!defined('CACTI_VERSION')) {
 			define('CACTI_VERSION', '1.2.32');
@@ -201,7 +233,13 @@ describe('storing the report results', function () {
 });
 
 describe('retrying a report whose mail failed', function () {
+	afterEach(function () {
+		unset($GLOBALS['__test_db_fetch_assoc']);
+	});
+
 	beforeEach(function () {
+		reportit_test_store_result();
+
 		$GLOBALS['__test_db_calls']  = [];
 		$GLOBALS['__test_cacti_log'] = [];
 	});

@@ -463,6 +463,8 @@ describe('the devices a report may use', function () {
 		reportit_e2e_exec('DELETE FROM host WHERE id BETWEEN 990201 AND 990203');
 		reportit_e2e_exec('DELETE FROM data_local WHERE id BETWEEN 990201 AND 990204');
 		reportit_e2e_exec('DELETE FROM graph_local WHERE id = 990204');
+		reportit_e2e_exec("DELETE FROM reports_queued WHERE name = 'e2e-reportit'");
+		reportit_e2e_exec("DELETE FROM reports_log WHERE name = 'e2e-reportit'");
 		reportit_e2e_exec('DELETE FROM graph_templates_graph WHERE local_graph_id = 990204');
 		reportit_e2e_exec('DELETE FROM graph_templates_item WHERE local_graph_id = 990204');
 		reportit_e2e_exec('DELETE FROM data_template_data WHERE data_template_id = ?', [REPORTIT_E2E_DATA_TEMPLATE]);
@@ -559,8 +561,8 @@ describe('the devices a report may use', function () {
 	/**
 	 * Runs a report with the plugin's poller script, as Cacti does.
 	 */
-	function reportit_e2e_run(int $report): string {
-		return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -q ' . escapeshellarg(reportit_e2e_config()['cacti'] . '/plugins/reportit/poller_reportit.php') . ' --report-id=' . $report . ' 2>&1');
+	function reportit_e2e_run(int $report, string $options = ''): string {
+		return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -q ' . escapeshellarg(reportit_e2e_config()['cacti'] . '/plugins/reportit/poller_reportit.php') . ' --report-id=' . $report . $options . ' 2>&1');
 	}
 
 	it('offers the owner the data sources of the devices they may view', function () {
@@ -874,6 +876,41 @@ describe('the devices a report may use', function () {
 		reportit_e2e_limit_devices($this->owner, [990201, 990202]);
 		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, [990202]);
 	});
+
+	it('checks the devices of the owner again before a report is sent again', function (array $devices, array $sent) {
+		reportit_e2e_add_items($this->report, [990201, 990202]);
+		reportit_e2e_make_results($this->report, $this->template, [990201 => 41.25, 990202 => 73.75]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET email_format = 'XML', retry_count = 1, retry_time = 0 WHERE id = ?", [$this->report]);
+
+		// without recipients the report is only written to the report log
+		reportit_e2e_exec("INSERT INTO reports_queued (name, source, source_id, notification, requested_by) VALUES ('e2e-reportit', 'reportit', ?, '', 'e2e')", [$this->report]);
+		reportit_e2e_limit_devices($this->owner, $devices);
+
+		$queue  = (int) reportit_e2e_cell("SELECT MAX(id) FROM reports_queued WHERE name = 'e2e-reportit'");
+		$output = reportit_e2e_run($this->report, ' --queue-id=' . $queue . ' --retry=' . strtotime('2026-01-03 06:00:00'));
+		$rows   = reportit_e2e_rows("SELECT report_raw_data, report_attachments FROM reports_log WHERE name = 'e2e-reportit'");
+		$report = reportit_e2e_rows('SELECT retry_count, retry_time FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
+
+		expect($rows)->toHaveCount(count($sent) ? 1 : 0, $output)
+			->and((int) $report['retry_time'])->toBe(0);
+
+		if (!count($sent)) {
+			expect((int) $report['retry_count'])->toBe(0)
+				->and((string) file_get_contents(reportit_e2e_config()['cacti'] . '/log/cacti.log'))->toContain('NOTE: ReportIt Report ' . $this->report . ' was not sent');
+		}
+
+		foreach ($rows as $row) {
+			$text = $row['report_raw_data'] . base64_decode($row['report_attachments']);
+
+			expect(substr_count($text, 'e2e-open-source') > 1)->toBe(in_array(990201, $sent, true))
+				->and(substr_count($text, 'e2e-closed-source') > 1)->toBe(in_array(990202, $sent, true))
+				->and(str_contains($text, '73.75'))->toBe(in_array(990202, $sent, true));
+		}
+	})->with([
+		'both devices' => [[990201, 990202], [990201, 990202]],
+		'one of them'  => [[990201], [990201]],
+		'none of them' => [[990203], []],
+	]);
 
 	it('copies the settings of the chosen item, whatever its name and subhead hold', function () {
 		reportit_e2e_add_items($this->report, [990201, 990203]);

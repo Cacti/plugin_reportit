@@ -709,9 +709,9 @@ function check_rra_header(array &$rra_data): void {
  * @param bool      $claimed    True when a retry already marked the
  *                              mail as being sent.
  *
- * @return string An empty string once the report is stored, or
- *                'Export Failed' if the report's data couldn't be
- *                retrieved.
+ * @return string An empty string once the report is stored, or when none
+ *                of its results may be sent, or 'Export Failed' if the
+ *                report's data couldn't be retrieved.
  */
 function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0, $start_time = false, bool $claimed = false): string {
 	$report = db_fetch_row_prepared('SELECT *
@@ -754,6 +754,15 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 		}
 
 		return 'Export Failed';
+	}
+
+	// the permissions of the owner may have changed since the results were stored
+	if ($data['report_results'] === []) {
+		cacti_log("NOTE: ReportIt Report $report_id was not sent, because its owner may not view the Devices of its results. No retry is planned.", false, 'REPORTIT');
+
+		reportit_clear_retry($report_id);
+
+		return '';
 	}
 
 	if ($format != 'None') {
