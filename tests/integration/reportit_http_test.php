@@ -496,6 +496,25 @@ describe('the devices a report may use', function () {
 	}
 
 	/**
+	 * Gives a report the results of an earlier run.
+	 *
+	 * @param array<int, float|int> $results The results, keyed by data source id.
+	 */
+	function reportit_e2e_make_results(int $report, int $template, array $results): void {
+		$metric = (int) reportit_e2e_cell('SELECT id FROM plugin_reportit_measurands WHERE template_id = ?', [$template]);
+		$table  = 'plugin_reportit_results_' . $report;
+
+		reportit_e2e_exec("UPDATE plugin_reportit_measurands SET visible = 'on', data_precision = 2 WHERE id = ?", [$metric]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET ds_description = 'rit_e2e_out', rs_def = ?, last_started = '2026-01-03 06:00:00', start_date = '2026-01-01', end_date = '2026-01-02' WHERE id = ?", [$metric . '-1', $report]);
+		reportit_e2e_exec("DROP TABLE IF EXISTS $table");
+		reportit_e2e_exec("CREATE TABLE $table (id INT NOT NULL PRIMARY KEY, rit_e2e_out__$metric DOUBLE)");
+
+		foreach ($results as $id => $result) {
+			reportit_e2e_exec("INSERT INTO $table VALUES (?, ?)", [$id, $result]);
+		}
+	}
+
+	/**
 	 * @return int[] The ids of the data items a report has.
 	 */
 	function reportit_e2e_items(int $report): array {
@@ -707,6 +726,29 @@ describe('the devices a report may use', function () {
 
 		expect(reportit_e2e_rows('SELECT start_day, end_day, start_time, end_time, timezone FROM plugin_reportit_data_items WHERE report_id = ? AND id = 990203', [$this->report])[0])
 			->toBe(['start_day' => 'Tuesday', 'end_day' => 'Friday', 'start_time' => '08:00:00', 'end_time' => '17:00:00', 'timezone' => 'GMT+1']);
+	});
+
+	it('shows stored working days and time zones as text', function () {
+		$values = ['start_day' => 'a<i>1', 'end_day' => "b'<i>2", 'timezone' => "c'<i>3"];
+
+		reportit_e2e_add_items($this->report, [990201]);
+		reportit_e2e_exec('UPDATE plugin_reportit_data_items SET start_day = ?, end_day = ?, timezone = ? WHERE report_id = ?', [...array_values($values), $this->report]);
+		reportit_e2e_make_results($this->report, $this->template, [990201 => 5]);
+
+		$client = reportit_e2e_client('e2e_reportit_owner');
+		$pages  = [
+			'the data items'    => $client->request('GET', '/plugins/reportit/reportit.php?action=report_edit&tab=items&id=' . $this->report)['body'],
+			'the copy settings' => reportit_e2e_item_action('e2e_reportit_owner', $this->report, '2', ['chk_990201' => 'on'])['body'],
+			'the graph view'    => $client->request('GET', '/plugins/reportit/view.php?action=show_report&graph_mode=on&id=' . $this->report)['body'],
+		];
+
+		foreach ($pages as $page => $body) {
+			expect(substr_count($body, '<i>'))->toBe(0, $page);
+
+			foreach ($values as $value) {
+				expect(str_contains(html_entity_decode($body, ENT_QUOTES | ENT_HTML5), $value))->toBeTrue("$value on $page");
+			}
+		}
 	});
 
 	it('copies nothing from an item the report does not have', function () {

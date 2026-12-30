@@ -1146,7 +1146,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 								$i++;
 
 								$value	  = $item[$var];
-								$title 	 = "{$item['start_day']}&nbsp;-&nbsp;{$item['end_day']}&nbsp;&#10;{$item['start_time']}&nbsp;-&nbsp;{$item['end_time']} {$item['timezone']}";
+								$title 	 = html_escape("{$item['start_day']} - {$item['end_day']}\n{$item['start_time']} - {$item['end_time']} {$item['timezone']}");
 
 								form_alternate_row();
 

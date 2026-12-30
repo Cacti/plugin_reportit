@@ -1610,19 +1610,19 @@ function report_edit(): void {
 					form_selectable_ecell($rrd['description'], $rrd['id']);
 
 					if ($rrd['start_time'] != '') {
-						form_selectable_cell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);
+						form_selectable_ecell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);
 					} else {
 						form_selectable_cell('-', $rrd['id']);
 					}
 
 					if ($rrd['start_time'] != '') {
-						form_selectable_cell($rrd['start_day'] . ' - ' . $rrd['end_day'],  $rrd['id']);
+						form_selectable_ecell($rrd['start_day'] . ' - ' . $rrd['end_day'], $rrd['id']);
 					} else {
 						form_selectable_cell('-', $rrd['id']);
 					}
 
 					if ($rrd['timezone'] != '') {
-						form_selectable_cell($rrd['timezone'], $rrd['id']);
+						form_selectable_ecell($rrd['timezone'], $rrd['id']);
 					} else {
 						form_selectable_cell('-', $rrd['id']);
 					}
