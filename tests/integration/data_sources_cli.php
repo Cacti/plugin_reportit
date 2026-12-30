@@ -17,10 +17,6 @@
  *
  * Prints a JSON object with the unused data source rows and the abbreviations
  * of the measurands that use their names.
- *
- * With user, graphs and data_sources in the JSON object it prints which of the
- * graphs Cacti shows to the user and which of the data sources the user may use
- * in a report.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -35,6 +31,7 @@ require_once $config['base_path'] . '/plugins/reportit/lib/funct_shared.php';
 
 $args = json_decode($argv[1], true);
 
+// which of the graphs Cacti shows to the user, and which of the data sources the user may use in a report
 if (isset($args['user'])) {
 	$total = 0;
 	$ids   = fn (array $values): string => implode(',', array_map('intval', $values));
