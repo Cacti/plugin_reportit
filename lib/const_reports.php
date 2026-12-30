@@ -404,7 +404,10 @@ $owner_sql = 'SELECT user_auth.id, user_auth.username AS name
 		FROM user_auth_group_members AS gm
 		INNER JOIN user_auth_group_realm AS gr
 		ON gm.group_id = gr.group_id
-		WHERE gr.realm_id = ' . REPORTIT_USER_OWNER . '
+		INNER JOIN user_auth_group AS ag
+		ON ag.id = gm.group_id
+		WHERE ag.enabled = \'on\'
+		AND gr.realm_id = ' . REPORTIT_USER_OWNER . '
 	) AS group_member
 	ON group_member.user_id = user_auth.id
 	WHERE group_member.user_id IS NOT NULL OR user_realm.user_id IS NOT NULL';

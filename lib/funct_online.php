@@ -173,7 +173,8 @@ function only_viewer(): bool {
 
 /**
  * Checks whether a user has a given realm permission, either directly
- * or via membership in a user group that has the realm. Called from
+ * or via membership in an enabled user group that has the realm, as
+ * Cacti does for its own pages. Called from
  * re_owner()/re_admin() to resolve the ReportIt owner/admin realm
  * permissions.
  *
@@ -184,20 +185,7 @@ function only_viewer(): bool {
  *              realm, false otherwise.
  */
 function user_auth_realm(int $realm_id, int $user_id): bool {
-	$verified = db_fetch_cell_prepared('SELECT user_auth.id FROM user_auth
-		LEFT JOIN (
-			SELECT user_id from user_auth_realm WHERE realm_id = ?
-		) AS user_realm ON user_auth.id = user_realm.user_id
-		LEFT JOIN (
-			SELECT user_auth_group_members.user_id FROM user_auth_group_members
-			INNER JOIN user_auth_group_realm ON
-				user_auth_group_members.group_id = user_auth_group_realm.group_id
-			WHERE user_auth_group_realm.realm_id = ?
-		) AS group_member ON group_member.user_id = user_auth.id
-		WHERE user_auth.id = ? AND (group_member.user_id IS NOT NULL OR user_realm.user_id IS NOT NULL)',
-		[$realm_id, $realm_id, $user_id]);
-
-	return ($verified) ? true : false;
+	return is_realm_allowed($realm_id, $user_id);
 }
 
 /**

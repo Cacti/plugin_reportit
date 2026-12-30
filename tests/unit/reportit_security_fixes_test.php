@@ -390,16 +390,11 @@ describe('report ownership', function () {
 		expect(true)->toBeTrue();
 	});
 
-	it('looks up a realm with bound ids', function () {
-		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) {
-			$GLOBALS['__test_db_calls'][] = ['sql' => $sql, 'params' => $params];
-
-			return '1';
-		};
+	it('asks Cacti for the realm of the given user', function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => $params === [1, 7, 7, 1] ? '7' : '';
 
 		expect(user_auth_realm(7, 1))->toBeTrue()
-			->and($GLOBALS['__test_db_calls'][0]['params'])->toBe([7, 7, 1])
-			->and($GLOBALS['__test_db_calls'][0]['sql'])->not->toContain('= 7');
+			->and(user_auth_realm(8, 1))->toBeFalse();
 	});
 });
 
@@ -410,7 +405,7 @@ describe('report ownership', function () {
 function reportit_test_admin_realm(bool $admin, mixed $cell = ''): void {
 	$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) use ($admin, $cell) {
 		if (strpos($sql, 'user_auth_realm') !== false) {
-			return ($admin && $params[0] === REPORTIT_USER_ADMIN) ? '1' : '';
+			return ($admin && $params[1] === REPORTIT_USER_ADMIN) ? '1' : '';
 		}
 
 		return $cell;

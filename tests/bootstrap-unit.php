@@ -290,8 +290,15 @@ if (!function_exists('cacti_sizeof')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($realm) {
-		return true;
+	function is_realm_allowed($realm, $check_user = false) {
+		if ($check_user === false) {
+			return true;
+		}
+
+		// another user's realm is always read from the database
+		return db_fetch_cell_prepared('SELECT realm_id FROM user_auth_realm WHERE user_id = ? AND realm_id = ? UNION
+			SELECT realm_id FROM user_auth_group_realm AS uagr WHERE uagr.realm_id = ? AND uagm.user_id = ?',
+			[$check_user, $realm, $realm, $check_user]) > 0;
 	}
 }
 
