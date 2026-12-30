@@ -710,7 +710,7 @@ describe('the devices a report may use', function () {
 		reportit_e2e_exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (?, ?, 0)', [$id, REPORTIT_E2E_DATA_TEMPLATE]);
 		reportit_e2e_exec("INSERT INTO data_template_data (local_data_id, data_template_id, name, name_cache) VALUES (?, ?, 'e2e', 'e2e-deviceless')", [$id, REPORTIT_E2E_DATA_TEMPLATE]);
 		reportit_e2e_exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (?, ?, ?, 'rit_e2e_out')", [$id, $id, REPORTIT_E2E_DATA_TEMPLATE]);
-		reportit_e2e_exec("INSERT INTO graph_local (id, graph_template_id, host_id) VALUES (?, 990205, 0)", [$id]);
+		reportit_e2e_exec('INSERT INTO graph_local (id, graph_template_id, host_id) VALUES (?, 990205, 0)', [$id]);
 		reportit_e2e_exec("INSERT INTO graph_templates_graph (local_graph_id, graph_template_id, title, title_cache) VALUES (?, 990205, 'e2e', 'e2e')", [$id]);
 		reportit_e2e_exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (?, 990205, ?)', [$id, $id]);
 
@@ -929,7 +929,7 @@ describe('the devices a report may use', function () {
 		}
 
 		foreach ($rows as $row) {
-			$text = $row['report_raw_data'] . base64_decode($row['report_attachments']);
+			$text = $row['report_raw_data'] . base64_decode($row['report_attachments'], true);
 
 			expect(substr_count($text, 'e2e-open-source') > 1)->toBe(in_array(990201, $sent, true))
 				->and(substr_count($text, 'e2e-closed-source') > 1)->toBe(in_array(990202, $sent, true))
@@ -968,7 +968,7 @@ describe('the devices a report may use', function () {
 
 		$client = reportit_e2e_client('e2e_reportit_owner');
 		$pages  = [
-			'the data items'    => $client->request('GET', '/plugins/reportit/reportit.php?action=report_edit&tab=items&id=' . $this->report)['body'],
+			'the data items'    => $client->request('GET', '/plugins/reportit/reportit.php?action=report_edit&tab=items&associated=true&filter=&id=' . $this->report)['body'],
 			'the copy settings' => reportit_e2e_item_action('e2e_reportit_owner', $this->report, '2', ['chk_990201' => 'on'])['body'],
 			'the graph view'    => $client->request('GET', '/plugins/reportit/view.php?action=show_report&graph_mode=on&id=' . $this->report)['body'],
 		];

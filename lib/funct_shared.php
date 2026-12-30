@@ -119,8 +119,8 @@ function get_prepared_report_data(int $report_id, string $type, string $sql_wher
 	switch ($type) {
 		case 'view':
 		case 'export':
-			$sql = "SELECT c.name_cache, b.*, a.*
-				FROM " . reportit_results_source($report_id) . "
+			$sql = 'SELECT c.name_cache, b.*, a.*
+				FROM ' . reportit_results_source($report_id) . "
 				$sql_where";
 
 			break;
