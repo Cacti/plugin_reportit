@@ -2,6 +2,25 @@
 
 --- develop ---
 
+* issue#208: Add the data sources of a Site or a Device Template to a report with an automatic list; with either filter the list was never changed
+* issue#208: Show each data source once in the data items of a report, also when other reports use it, and list those as not included
+* issue#208: Read the speed of an interface as a number, so maxValue is right for interfaces of 10 Gbit/s and more, and never use the speed of the item before
+* issue#208: Search the report viewer and the template list by name without an SQL error
+* issue#208: Delete metrics from the metric list, which posted to a page that no longer exists, and return to the metrics or variables of the template afterwards
+* issue#208: Name the reports deleted with a template and the metrics to delete on the confirmation pages
+* issue#208: Show the template names when a report is created, the schedule and the subheads of a report on its page, and the report and metric names in the exports
+* issue#208: Copy the variable values when a report is duplicated, and show the copy as a report that has not run
+* issue#208: Export a CSV without stray `<Row>` lines, with quotes in names doubled and with names that start like a formula marked as text
+* issue#208: Show only the metric chosen on the report page, and export only that metric to CSV and SML
+* issue#208: Take the last full week for "Last Week (Mon - Sun)" when a report runs on a Sunday, where it took the current week
+* issue#208: Style the data source link of the report list, and turn the metric rounding on again when a data type that uses it is chosen
+* security#208: List, add and use only data sources on devices that the owner of a report may view: on the pages, in automatic lists and when a report runs; a data item on another device stays in the report, is marked in the list and is left out of the results
+* security#208: Show the names of data sources on the report pages only for devices the current user may view
+* security#208: Let only a report manager turn off "Enable Use of Graph Permissions", which had no effect before; taking ownership of a report turns it on
+* security#208: Check the ReportIt permissions of a user as Cacti does, so only enabled groups count
+* security#208: Show only the user's own reports in the report viewer unless public reports are chosen
+* security#208: Escape the stored settings on the Copy Settings page, and save the settings of a data item only when the report has it
+* issue#208: Copy the settings of a data item from the database, so they are no longer lost when its name or subhead has a quote
 * issue#206: On Cacti 1.2, send a report again, instead of dropping it, when its queue entry or notification list cannot be read and nothing was delivered
 * issue#204: Do not send a scheduled report again to recipients who already received it when another recipient was refused
 * security#200: Accept the report and template bulk actions and the template import only as a POST, which Cacti's CSRF token check covers
