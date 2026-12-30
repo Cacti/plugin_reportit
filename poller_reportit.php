@@ -339,7 +339,7 @@ function run_error(int $code, int $RID = 0, int $DID = 0, string $notice = ''): 
  *                        for logging/statistics.
  *
  * @return mixed False when the report was not calculated, because its owner
- *               may view the device of none of its data items.
+ *               was deleted or may view the device of none of its data items.
  *
  * @global array $timezones                Map of timezone identifiers
  *                                         used when rendering
@@ -416,6 +416,13 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 		$report_settings = [];
 	}
 
+	// ----- A report without an owner may use no device, so it keeps its last results -----
+	if (read_config_option('auth_method') != '0' && !reportit_user_exists((int) $report_settings['user_id'])) {
+		cacti_log('NOTE: Report ' . $report_id . ' was not run, because its owner, the user with the id ' . $report_settings['user_id'] . ', was deleted. A report manager has to take ownership of it or give it another owner.', false, 'REPORTIT');
+
+		return reportit_run_skipped((int) $report_id);
+	}
+
 	$rs_def = '';
 	$sp_def = '';
 
@@ -465,11 +472,7 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 
 	// ----- The results of the last run stay as they are when no item may be used -----
 	if (!$number_of_rrds && cacti_sizeof($skipped_items)) {
-		in_process($report_id, 0);
-
-		unregister_process('reportit', 'report', $report_id);
-
-		return false;
+		return reportit_run_skipped((int) $report_id);
 	}
 
 	// ----- ERROR CHECK (2) -----
@@ -1055,6 +1058,22 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	unregister_process('reportit', 'report', $report_id);
 
 	return $run_return;
+}
+
+/**
+ * Ends a run that leaves the stored results of a report as they are. Called
+ * from runtime() when the report may use none of its data items.
+ *
+ * @param int $report_id The plugin_reportit_reports id.
+ *
+ * @return bool Always false, the return value of runtime() for such a run.
+ */
+function reportit_run_skipped(int $report_id): bool {
+	in_process($report_id, 0);
+
+	unregister_process('reportit', 'report', $report_id);
+
+	return false;
 }
 
 /**

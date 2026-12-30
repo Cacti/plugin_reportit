@@ -540,6 +540,7 @@ describe('the devices a user or a report may use', function () {
 		'turned off by a report manager, for a report manager' => [6, 6, false, ''],
 		'turned off by a report manager, for another owner'    => [6, 5, false, 'on'],
 		'turned off by the owner'                              => [5, 5, false, 'on'],
+		'turned off by a user, for a report manager'           => [5, 6, false, 'on'],
 		'left on by a report manager'                          => [6, 6, true, 'on'],
 	]);
 

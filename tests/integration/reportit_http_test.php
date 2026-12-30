@@ -877,6 +877,35 @@ describe('the devices a report may use', function () {
 		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, [990202]);
 	});
 
+	it('does not run a report whose owner was deleted, says so in the log and runs it for its new owner', function () {
+		reportit_e2e_add_items($this->report, [990201]);
+		reportit_e2e_make_results($this->report, $this->template, [990201 => 41.25]);
+		reportit_e2e_exec('UPDATE plugin_reportit_reports SET user_id = 990299 WHERE id = ?', [$this->report]);
+
+		$output = reportit_e2e_run($this->report);
+		$log    = (string) file_get_contents(reportit_e2e_config()['cacti'] . '/log/cacti.log');
+		$report = reportit_e2e_rows('SELECT state, last_started FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
+
+		expect($log)->toContain('NOTE: Report ' . $this->report . ' was not run, because its owner, the user with the id 990299, was deleted. A report manager has to take ownership of it or give it another owner.')
+			->and((int) $report['state'])->toBe(0, $output)
+			->and($report['last_started'])->toBe('2026-01-03 06:00:00')
+			->and(reportit_e2e_items($this->report))->toBe([990201]);
+
+		reportit_e2e_expect_results('e2e_reportit_admin', $this->report, []);
+
+		reportit_e2e_client('e2e_reportit_admin')->post('/plugins/reportit/reportit.php', [
+			'action'         => 'actions',
+			'tab'            => 'general',
+			'drp_action'     => '6',
+			'selected_items' => serialize([(string) $this->report]),
+		]);
+
+		reportit_e2e_expect_results('e2e_reportit_admin', $this->report, [990201]);
+		reportit_e2e_run($this->report);
+
+		expect(reportit_e2e_cell('SELECT last_started FROM plugin_reportit_reports WHERE id = ?', [$this->report]))->not->toBe('2026-01-03 06:00:00');
+	});
+
 	it('checks the devices of the owner again before a report is sent again', function (array $devices, array $sent) {
 		reportit_e2e_add_items($this->report, [990201, 990202]);
 		reportit_e2e_make_results($this->report, $this->template, [990201 => 41.25, 990202 => 73.75]);

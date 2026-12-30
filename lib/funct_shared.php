@@ -1685,6 +1685,18 @@ function import_template($report_template, int $data_template_id): array {
 }
 
 /**
+ * Whether a user still exists. Called for the owner of a report, which stays
+ * the owner when the user is deleted.
+ *
+ * @param int $user_id The user id.
+ *
+ * @return bool True if Cacti has the user.
+ */
+function reportit_user_exists(int $user_id): bool {
+	return $user_id > 0 && (bool) db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', [$user_id]);
+}
+
+/**
  * Returns the SQL condition for the data sources a user may view under Cacti's
  * graph permissions: those on a device the user may view and, without a device,
  * those in a graph Cacti shows to the user. Called wherever data sources are
@@ -1701,7 +1713,7 @@ function reportit_device_sql(int $user_id, string $alias): string {
 		return '1 = 1';
 	}
 
-	if ($user_id <= 0 || !db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', [$user_id])) {
+	if (!reportit_user_exists($user_id)) {
 		return '1 = 0';
 	}
 
