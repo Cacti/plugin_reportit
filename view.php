@@ -554,12 +554,8 @@ function show_report(): void {
 	}
 
 	// get total number of rows (data items)
-	$source = 'plugin_reportit_results_' . get_request_var('id') . ' AS a
-		INNER JOIN data_template_data AS c
-		ON c.local_data_id = a.id';
-
-	$total_rows = db_fetch_cell("SELECT COUNT(a.id)
-		FROM $source
+	$total_rows = db_fetch_cell('SELECT COUNT(a.id)
+		FROM ' . reportit_results_source((int) get_request_var('id')) . "
 		$sql_where");
 
 	/**
@@ -1069,6 +1065,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 	$report_data      = $data['report_data'];
 	$mea              = $data['report_measurands'];
 	$report_header    = $report_data['name'];
+	$source           = reportit_results_source((int) $report_id);
 
 	if (cacti_sizeof($ds_description)) {
 		foreach ($ds_description as $datasource) {
@@ -1095,12 +1092,7 @@ function show_graph_view(array $data, array $ds_description, $rs_description, $o
 
 					if ($mea[$measurand_id]['visible'] != '') {
 						$data = db_fetch_assoc("SELECT a.$var, b.*, c.name_cache
-							FROM plugin_reportit_results_$report_id AS a
-							INNER JOIN plugin_reportit_data_items AS b
-							ON b.id = a.id
-							AND b.report_id = $report_id
-							INNER JOIN data_template_data AS c
-							ON c.local_data_id = a.id
+							FROM $source
 							$suffix");
 
 						print "<tr class='tableHeader'>

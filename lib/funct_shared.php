@@ -120,12 +120,7 @@ function get_prepared_report_data(int $report_id, string $type, string $sql_wher
 		case 'view':
 		case 'export':
 			$sql = "SELECT c.name_cache, b.*, a.*
-				FROM plugin_reportit_results_$report_id AS a
-				INNER JOIN plugin_reportit_data_items AS b
-				ON a.id = b.id
-				AND b.report_id = $report_id
-				INNER JOIN data_template_data AS c
-				ON c.local_data_id = a.id
+				FROM " . reportit_results_source($report_id) . "
 				$sql_where";
 
 			break;
@@ -1788,6 +1783,28 @@ function reportit_usable_data_items(int $report_id): array {
 		[$report_id]);
 
 	return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id'));
+}
+
+/**
+ * Returns the FROM clause for the stored results of a report, for every page,
+ * export and mail that shows them. The results on a device the owner of the
+ * report may no longer view are left out, but stay stored. The aliases are a
+ * for the results, b for the data items and c for the data source names.
+ *
+ * @param int $report_id The report id.
+ *
+ * @return string The tables and their joins.
+ */
+function reportit_results_source(int $report_id): string {
+	return "plugin_reportit_results_$report_id AS a
+		LEFT JOIN data_local AS dl
+		ON dl.id = a.id
+		INNER JOIN plugin_reportit_data_items AS b
+		ON b.id = a.id
+		AND b.report_id = $report_id
+		AND (dl.id IS NULL OR " . reportit_report_device_sql($report_id, 'dl') . ')
+		INNER JOIN data_template_data AS c
+		ON c.local_data_id = a.id';
 }
 
 /**

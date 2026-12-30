@@ -791,16 +791,88 @@ describe('the devices a report may use', function () {
 			->and((string) file_get_contents(reportit_e2e_config()['cacti'] . '/log/cacti.log'))->toContain('Report ' . $this->report . ' does not use 1 of its data items');
 	});
 
-	it('keeps the last results when a run has no item left', function () {
+	/**
+	 * Reads the results of a report in every way it offers.
+	 *
+	 * @return array<string, string> The pages and files.
+	 */
+	function reportit_e2e_read_results(string $user, int $report): array {
+		$client = reportit_e2e_client($user);
+		$view   = '/plugins/reportit/view.php?id=' . $report;
+		$read   = [
+			'table'    => $client->request('GET', $view . '&action=show_report&graph_mode=&subhead=on')['body'],
+			'graphs'   => $client->request('GET', $view . '&action=show_report&graph_mode=on')['body'],
+			'filtered' => strip_tags($client->request('GET', $view . '&action=show_report&graph_mode=&filter=e2e')['body']),
+		];
+
+		$client->request('GET', $view . '&action=show_report&clear=1');
+
+		foreach (['CSV', 'XML', 'SML'] as $format) {
+			$read[$format] = $client->request('GET', $view . '&action=actions&drp_action=' . $format)['body'];
+		}
+
+		// the default CSV format has a decimal comma
+		$read['CSV'] = str_replace(',', '.', $read['CSV']);
+
+		return $read;
+	}
+
+	/**
+	 * Checks which data sources every view and export of a report shows.
+	 *
+	 * @param int[] $shown The ids of the data sources, of 990201 and 990202.
+	 */
+	function reportit_e2e_expect_results(string $user, int $report, array $shown): void {
+		foreach (reportit_e2e_read_results($user, $report) as $where => $body) {
+			foreach ([990201 => ['e2e-open-source', '41.25'], 990202 => ['e2e-closed-source', '73.75']] as $id => $texts) {
+				foreach ($texts as $text) {
+					expect(str_contains($body, $text))->toBe(in_array($id, $shown, true), "$text in $where for $user");
+				}
+			}
+		}
+	}
+
+	it('shows and exports only the results on devices the owner may view now', function (?array $devices, array $shown) {
+		reportit_e2e_add_items($this->report, [990201, 990202]);
+		reportit_e2e_make_results($this->report, $this->template, [990201 => 41.25, 990202 => 73.75]);
+		reportit_e2e_limit_devices($this->owner, $devices);
+
+		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, $shown);
+		reportit_e2e_expect_results('e2e_reportit_admin', $this->report, $shown);
+
+		$body = reportit_e2e_client('e2e_reportit_owner')->request('GET', '/plugins/reportit/view.php?action=show_report&graph_mode=&id=' . $this->report)['body'];
+
+		expect((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_results_' . $this->report))->toBe(2)
+			->and(preg_match('/All 2 |1 to 2 of 2/', $body))->toBe(count($shown) === 2 ? 1 : 0);
+	})->with([
+		'every device' => [null, [990201, 990202]],
+		'one of them'  => [[990201], [990201]],
+		'none of them' => [[990203], []],
+	]);
+
+	it('shows the results on every device when a report manager turned the graph permissions of their own report off', function () {
+		reportit_e2e_add_items($this->report, [990201, 990202]);
+		reportit_e2e_make_results($this->report, $this->template, [990201 => 41.25, 990202 => 73.75]);
+		reportit_e2e_limit_devices($this->admin, [990201]);
+		reportit_e2e_exec("UPDATE plugin_reportit_reports SET user_id = ?, graph_permission = '', public = 'on' WHERE id = ?", [$this->admin, $this->report]);
+
+		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, [990201, 990202]);
+	});
+
+	it('keeps the results and their time when the owner may view no device of the report, and shows them again with the permission', function () {
 		reportit_e2e_add_items($this->report, [990202]);
-		reportit_e2e_exec('CREATE TABLE plugin_reportit_results_' . $this->report . ' (id INT NOT NULL PRIMARY KEY)');
-		reportit_e2e_exec('INSERT INTO plugin_reportit_results_' . $this->report . ' VALUES (990202)');
+		reportit_e2e_make_results($this->report, $this->template, [990202 => 73.75]);
 
 		$output = reportit_e2e_run($this->report);
+		$report = reportit_e2e_rows('SELECT state, last_started FROM plugin_reportit_reports WHERE id = ?', [$this->report])[0];
 
-		expect((int) reportit_e2e_cell('SELECT COUNT(*) FROM plugin_reportit_results_' . $this->report))->toBe(1, $output)
-			->and(reportit_e2e_items($this->report))->toBe([990202])
-			->and((int) reportit_e2e_cell('SELECT state FROM plugin_reportit_reports WHERE id = ?', [$this->report]))->toBe(0);
+		expect((int) $report['state'])->toBe(0, $output)
+			->and($report['last_started'])->toBe('2026-01-03 06:00:00')
+			->and(reportit_e2e_items($this->report))->toBe([990202]);
+
+		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, []);
+		reportit_e2e_limit_devices($this->owner, [990201, 990202]);
+		reportit_e2e_expect_results('e2e_reportit_owner', $this->report, [990202]);
 	});
 
 	it('copies the settings of the chosen item, whatever its name and subhead hold', function () {

@@ -186,6 +186,7 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 
 	$start      = microtime(true);
 	$start_time = time();
+	$calculated = true;
 
 	$report = db_fetch_row_prepared("SELECT report.*
 		FROM plugin_reportit_reports AS report
@@ -219,7 +220,7 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 				reportit_clear_retry((int) $report_id);
 			}
 
-			runtime($report_id, $queue_id, $start_time);
+			$calculated = runtime($report_id, $queue_id, $start_time) !== false;
 		} else {
 			$report_id = $report['id'];
 			run_error(10, $report_id);
@@ -232,10 +233,12 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 
 	cacti_log("REPORTIT STATS: Time:$time Report:'{$report['name']}' Id:$report_id Emails:$email_counter Exports:$export_counter PeakMemory:{$usage['peak']}", $run_verb, 'SYSTEM');
 
+	// the last run is the one the stored results are from
 	db_execute_prepared('UPDATE plugin_reportit_reports
-		SET last_started = ?, last_runtime = ?
+		SET last_started = IF(?, ?, last_started), last_runtime = ?
 		WHERE id = ?',
 		[
+			$calculated ? 1 : 0,
 			date('Y-m-d H:i:s', $start_time),
 			$end - $start,
 			$report_id
@@ -335,7 +338,8 @@ function run_error(int $code, int $RID = 0, int $DID = 0, string $notice = ''): 
  * @param int $start_time The Unix timestamp this run started at, used
  *                        for logging/statistics.
  *
- * @return mixed
+ * @return mixed False when the report was not calculated, because its owner
+ *               may view the device of none of its data items.
  *
  * @global array $timezones                Map of timezone identifiers
  *                                         used when rendering
@@ -458,6 +462,15 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 
 	// ----- Get number of RRD datasources -----
 	$number_of_rrds = cacti_count($report_definitions['data_items']);
+
+	// ----- The results of the last run stay as they are when no item may be used -----
+	if (!$number_of_rrds && cacti_sizeof($skipped_items)) {
+		in_process($report_id, 0);
+
+		unregister_process('reportit', 'report', $report_id);
+
+		return false;
+	}
 
 	// ----- ERROR CHECK (2) -----
 	// Check number of defined RRDs
