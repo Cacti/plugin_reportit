@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:58-0500\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
 "PO-Revision-Date: 2026-11-26 05:53+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Polish <https://translate.cacti.net/projects/cacti/reportit/pl/>\n"
@@ -17,11 +17,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Weblate 5.11.4\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1212,8 +1207,8 @@ msgid "Enable Use of Graph Permissions"
 msgstr "Włączanie korzystania z uprawnień programu Graph"
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
-msgstr "Jeśli ta opcja jest włączona (domyślnie), lista dostępnych elementów danych będzie automatycznie filtrowana według uprawnień właściciela do wykresu: \"według urządzenia\"."
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
+msgstr ""
 
 #: lib/const_reports.php
 msgid "Auto Generated Email"
@@ -1624,6 +1619,12 @@ msgstr "Opcjonalnie: Można zdefiniować nazwę grupy, która ma być wyświetla
 msgid "Unknown Owner"
 msgstr "Nieznany właściciel"
 
+#: lib/funct_shared.php reportit.php
+#, fuzzy
+#| msgid "Metric"
+msgid "Restricted"
+msgstr "Metryczne"
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr "Plik jest za duży."
@@ -1810,6 +1811,10 @@ msgid "Does not exist anymore"
 msgstr "Już nie istnieje"
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr "Uwzględnione w raporcie"
 
@@ -1845,6 +1850,14 @@ msgstr "Nagłówek podrzędny (opcjonalnie)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Wybierz strefę czasową, na której będą oparte informacje o czasie zmiany."
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
+msgstr ""
+
+#: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1922,6 +1935,11 @@ msgstr "Czas zmiany:"
 #: reportit.php
 msgid "You must select at least one Report."
 msgstr "Musisz wybrać co najmniej jeden raport."
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
 
 #: setup.php
 msgid "ReportIt - Report Viewing"
@@ -2635,6 +2653,9 @@ msgstr "Poz."
 #, php-format
 msgid "Results [%s]"
 msgstr "Wyniki [%s]"
+
+#~ msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+#~ msgstr "Jeśli ta opcja jest włączona (domyślnie), lista dostępnych elementów danych będzie automatycznie filtrowana według uprawnień właściciela do wykresu: \"według urządzenia\"."
 
 #~ msgid "f_nan - Number of NaNs"
 #~ msgstr "f_nan - liczba NaN"
