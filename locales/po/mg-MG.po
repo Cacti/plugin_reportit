@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:58-0500\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Malagasy\n"
@@ -16,11 +16,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1211,8 +1206,8 @@ msgid "Enable Use of Graph Permissions"
 msgstr "Alefaso ny fampiasana ny fahazoan-dalana Kisary"
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
-msgstr "Raha mavitrika (mahazatra), dia hosivanina ho azy ny lisitry ny angona misy araka ny alalan'ny Kisary ananan'ny tompony: 'araka ny fitaovana'."
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
+msgstr ""
 
 #: lib/const_reports.php
 msgid "Auto Generated Email"
@@ -1623,6 +1618,12 @@ msgstr "Safidy: Azonao atao ny mamaritra anaran'ny vondrona izay tokony haseho h
 msgid "Unknown Owner"
 msgstr "Tompony tsy fantatra"
 
+#: lib/funct_shared.php reportit.php
+#, fuzzy
+#| msgid "Metric"
+msgid "Restricted"
+msgstr "Metrika"
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr "Lehibe loatra ny rakitra."
@@ -1809,6 +1810,10 @@ msgid "Does not exist anymore"
 msgstr "Tsy misy intsony"
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr "Tafiditra ao amin'ny Tatitra"
 
@@ -1844,6 +1849,14 @@ msgstr "Zana-dohateny (tsy voatery)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Misafidiana ny faritr'ora hifotoran'ny fampahalalana momba ny fotoana fiasana manaraka."
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
+msgstr ""
+
+#: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1921,6 +1934,11 @@ msgstr "Ora fiasana:"
 #: reportit.php
 msgid "You must select at least one Report."
 msgstr "Tsy maintsy misafidy Tatitra iray farafahakeliny ianao."
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
 
 #: setup.php
 msgid "ReportIt - Report Viewing"
@@ -2634,6 +2652,9 @@ msgstr "Toer."
 #, php-format
 msgid "Results [%s]"
 msgstr "Valiny [%s]"
+
+#~ msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+#~ msgstr "Raha mavitrika (mahazatra), dia hosivanina ho azy ny lisitry ny angona misy araka ny alalan'ny Kisary ananan'ny tompony: 'araka ny fitaovana'."
 
 #~ msgid "f_nan - Number of NaNs"
 #~ msgstr "f_nan - Isan'ny NaN"
