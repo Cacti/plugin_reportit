@@ -4,12 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-16 14:58-0500\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/reportit/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr "Fel: ReportIt kräver PHP %s eller senare; denna server kör PHP %s. Uppgradera PHP innan du installerar eller aktiverar insticksmodulen."
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
+"PO-Revision-Date: 2026-12-30 16:23+0000\n"
+"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
+"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/reportit/sv/>\n"
+"Language: sv-SE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1200,8 +1207,8 @@ msgid "Enable Use of Graph Permissions"
 msgstr "Aktivera grafbehörigheter"
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
-msgstr "Om alternativet är aktiverat (standard) filtreras tillgängliga dataobjekt automatiskt efter ägarens grafbehörigheter ”per enhet”."
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
+msgstr ""
 
 #: lib/const_reports.php
 msgid "Auto Generated Email"
@@ -1594,6 +1601,12 @@ msgstr "Valfritt: Du kan definiera ett gruppnamn som ska visas som titel för al
 msgid "Unknown Owner"
 msgstr "Okänd ägare"
 
+#: lib/funct_shared.php reportit.php
+#, fuzzy
+#| msgid "Metric"
+msgid "Restricted"
+msgstr "Mätstorhet"
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr "Filen är för stor."
@@ -1780,6 +1793,10 @@ msgid "Does not exist anymore"
 msgstr "Finns inte längre"
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr "Ingår i rapporten"
 
@@ -1815,6 +1832,14 @@ msgstr "Underrubrik (valfritt)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Välj tidszonen som skifttiderna nedan ska utgå från."
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
+msgstr ""
+
+#: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1892,6 +1917,11 @@ msgstr "Skifttid:"
 #: reportit.php
 msgid "You must select at least one Report."
 msgstr "Du måste välja minst en rapport."
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr "Fel: ReportIt kräver PHP %s eller senare; denna server kör PHP %s. Uppgradera PHP innan du installerar eller aktiverar insticksmodulen."
 
 #: setup.php
 msgid "ReportIt - Report Viewing"
@@ -2605,6 +2635,9 @@ msgstr "Plats."
 #, php-format
 msgid "Results [%s]"
 msgstr "Resultat [%s]"
+
+#~ msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+#~ msgstr "Om alternativet är aktiverat (standard) filtreras tillgängliga dataobjekt automatiskt efter ägarens grafbehörigheter ”per enhet”."
 
 #~ msgid "f_nan - Number of NaNs"
 #~ msgstr "f_nan - Antal NaN"
