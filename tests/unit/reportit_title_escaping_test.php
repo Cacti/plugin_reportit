@@ -148,10 +148,10 @@ describe('stored names in page titles', function () {
 
 describe('stored names on confirmation pages', function () {
 	it('escapes the reference data source name when copying data source settings', function () {
-		$statement = reportit_test_page_statement('reportit.php', '/print \'<b><br>&#160\' \. [^\n]*\$rrd_settings\[0\]\[\'name_cache\'\][^\n]*;/');
+		$statement = reportit_test_page_statement('reportit.php', '/print \'<b><br>&#160\' \. [^\n]*\$ds_list\[0\][^\n]*;/');
 
 		$html = reportit_test_run_page_code($statement, [
-			'rrd_settings' => [['name_cache' => REPORTIT_TEST_STORED_NAME]],
+			'ds_list' => [REPORTIT_TEST_STORED_NAME],
 		]);
 
 		reportit_test_expect_escaped_name($html);

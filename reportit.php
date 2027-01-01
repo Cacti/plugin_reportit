@@ -670,6 +670,11 @@ function form_save(): void {
 
 	my_report($checked_id);
 
+	// a data item is changed here, never added
+	if ($post['tab'] == 'items' && !cacti_sizeof(reportit_get_data_item((int) ($post['id'] ?? 0), $checked_id))) {
+		die_html_custom_error(__('Permission denied', 'reportit'), true);
+	}
+
 	if (!re_owner()) {
 		die_html_custom_error(__('Not Authorized', 'reportit'), true); // this should normally done by Cacti itself
 	}
@@ -936,7 +941,7 @@ function form_save(): void {
 			$report_data['enabled']          = (isset($post['enabled']) ? 'on' : '');
 			$report_data['autorrdlist']      = (isset($post['autorrdlist']) ? 'on' : '');
 			$report_data['auto_email']       = (isset($post['auto_email']) ? 'on' : '');
-			$report_data['graph_permission'] = (isset($post['graph_permission']) ? 'on' : '');
+			$report_data['graph_permission'] = reportit_graph_permission_to_save(isset($post['graph_permission']), $report_data['user_id']);
 
 			$report_data = reportit_scheduler_augment_save($report_data, $post);
 
@@ -1383,14 +1388,18 @@ function report_edit(): void {
 				$sql_params[] = $report_data['host_template_id'];
 			}
 
+			// the names of data sources are shown and searched only on Devices the user may view
+			$user_sql  = reportit_device_sql((int) my_id(), 'dl');
+			$owner_sql = reportit_report_device_sql((int) get_request_var('id'), 'dl');
+
 			if ($report_data['data_source_filter'] != '') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.name_cache LIKE ?';
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " (dtd.name_cache LIKE ? OR NOT ($user_sql))";
 				$sql_params[] = '%' . $report_data['data_source_filter'] . '%';
 			}
 
 			// form the 'where' clause for our main sql query
 			if (get_request_var('filter') != '') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.name_cache LIKE ?';
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " dtd.name_cache LIKE ? AND $user_sql";
 				$sql_params[] = '%' . get_request_var('filter') . '%';
 			}
 
@@ -1398,11 +1407,14 @@ function report_edit(): void {
 				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ri.id IS NOT NULL';
 			}
 
+			// the data items of the report stay listed, others are offered if they may be added
+			$sql_where .= " AND (ri.id IS NOT NULL OR ($user_sql AND $owner_sql))";
+
 			$total_rows = db_fetch_cell_prepared("SELECT COUNT(dtd.id)
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dtd.local_data_id = dl.id
-				INNER JOIN host AS h
+				LEFT JOIN host AS h
 				ON h.id = dl.host_id
 				LEFT JOIN plugin_reportit_data_items AS ri
 				ON dtd.local_data_id = ri.id
@@ -1412,12 +1424,14 @@ function report_edit(): void {
 			$sql_order = get_order_string();
 			$sql_limit = ' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows;
 
-			$rrdlist = db_fetch_assoc_prepared("SELECT dtd.local_data_id AS id, dtd.name_cache,
+			$rrdlist = db_fetch_assoc_prepared("SELECT dtd.local_data_id AS id,
+				IF($user_sql, dtd.name_cache, " . db_qstr(__('Restricted', 'reportit')) . ") AS name_cache,
+				IF($owner_sql, 1, 0) AS usable,
 				ri.id AS ri_id, ri.report_id, ri.description, ri.start_day, ri.end_day, ri.start_time, ri.end_time, ri.timezone
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dtd.local_data_id = dl.id
-				INNER JOIN host AS h
+				LEFT JOIN host AS h
 				ON h.id = dl.host_id
 				LEFT JOIN plugin_reportit_data_items AS ri
 				ON dtd.local_data_id = ri.id
@@ -1585,7 +1599,9 @@ function report_edit(): void {
 
 					form_selectable_cell($rrd['id'], $rrd['id']);
 
-					if ($rrd['ri_id'] > 0) {
+					if ($rrd['ri_id'] > 0 && !$rrd['usable']) {
+						form_selectable_cell('<span class="accessRestricted">' . __('Included, but not used: the owner may not view the Device', 'reportit') . '</span>', $rrd['id']);
+					} elseif ($rrd['ri_id'] > 0) {
 						form_selectable_cell('<span class="accessGranted">' . __('Included in Report', 'reportit') . '</span>', $rrd['id']);
 					} else {
 						form_selectable_cell('<span class="accessRestricted">' . __('Not Included in Report', 'reportit') . '</span>', $rrd['id']);
@@ -1594,19 +1610,19 @@ function report_edit(): void {
 					form_selectable_ecell($rrd['description'], $rrd['id']);
 
 					if ($rrd['start_time'] != '') {
-						form_selectable_cell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);
+						form_selectable_ecell($rrd['start_time'] . ' - ' . $rrd['end_time'], $rrd['id']);
 					} else {
 						form_selectable_cell('-', $rrd['id']);
 					}
 
 					if ($rrd['start_time'] != '') {
-						form_selectable_cell($rrd['start_day'] . ' - ' . $rrd['end_day'],  $rrd['id']);
+						form_selectable_ecell($rrd['start_day'] . ' - ' . $rrd['end_day'], $rrd['id']);
 					} else {
 						form_selectable_cell('-', $rrd['id']);
 					}
 
 					if ($rrd['timezone'] != '') {
-						form_selectable_cell($rrd['timezone'], $rrd['id']);
+						form_selectable_ecell($rrd['timezone'], $rrd['id']);
 					} else {
 						form_selectable_cell('-', $rrd['id']);
 					}
@@ -1781,17 +1797,13 @@ function rrdlist_edit(): void {
 	$enable_tmz = read_config_option('reportit_use_tmz');
 
 	// only a data item of the report checked above
-	$rrdlist_data = db_fetch_row_prepared('SELECT a.*, b.name_cache
-		FROM plugin_reportit_data_items AS a
-		LEFT JOIN data_template_data AS b
-		ON b.local_data_id=a.id
-		WHERE a.id = ?
-		AND a.report_id = ?',
-		[get_request_var('id'), get_request_var('report_id')]);
+	$rrdlist_data = reportit_get_data_item((int) get_request_var('id'), (int) get_request_var('report_id'));
 
-	if (!is_array($rrdlist_data) || !cacti_sizeof($rrdlist_data)) {
+	if (!cacti_sizeof($rrdlist_data)) {
 		die_html_custom_error(__('Permission denied', 'reportit'), true);
 	}
+
+	$rrdlist_data['name_cache'] = reportit_data_source_name((int) $rrdlist_data['id'], (int) my_id());
 
 	$header_label = __esc('Data Source [edit: %s]', $rrdlist_data['name_cache'], 'reportit');
 
@@ -2028,9 +2040,13 @@ function form_actions(): void {
 		if (get_request_var('drp_action') == '1') { // Remove Data Source from the Report
 			api_reportit_remove_data_sources(get_request_var('id'), $selected_items);
 		} elseif (get_request_var('drp_action') == '3') { // Add Data Source to the Report
-			api_reportit_add_data_source(get_request_var('id'), $selected_items);
+			if (!api_reportit_add_data_source((int) get_request_var('id'), (array) $selected_items)) {
+				raise_message('reportit_not_added', __('Data Sources on Devices that you or the owner of the report may not view were not added.', 'reportit'), MESSAGE_LEVEL_WARN);
+			}
 		} elseif (get_request_var('drp_action') == '2') { // Copy RRD's reference settings to all other RRDs
-			api_reportit_update_data_source(get_request_var('id'), get_request_var('reference_items'));
+			if (!api_reportit_update_data_source((int) get_request_var('id'), (int) get_filter_request_var('reference_item'))) {
+				raise_message('reportit_not_copied', __('The settings were not copied, because the selected Data Source is not part of the Report.', 'reportit'), MESSAGE_LEVEL_ERROR);
+			}
 		}
 
 		header('Location: reportit.php?action=report_edit&tab=items&id=' . get_request_var('id'));
@@ -2147,12 +2163,7 @@ function form_actions(): void {
 				// ====================================================
 
 				// Fetch rrd description
-				$rrd_description = db_fetch_cell_prepared('SELECT dtd.name_cache
-					FROM data_template_data AS dtd
-					WHERE dtd.local_data_id = ?',
-					[$id]);
-
-				$ds_list[] = $rrd_description;
+				$ds_list[] = reportit_data_source_name((int) $id, (int) my_id());
 			}
 		}
 
@@ -2195,32 +2206,30 @@ function form_actions(): void {
 			// Select the first selected checkbox as reference. The others will be ignored.
 			// Fetch first's settings
 
-			if (isset($rrd_ids[0])) {
-				$rrd_settings = db_fetch_assoc_prepared('SELECT b.name_cache, a.*
-					FROM plugin_reportit_data_items AS a
-					LEFT JOIN data_template_data AS b
-					ON b.local_data_id = a.id
-					WHERE a.id = ?
-					AND a.report_id = ?',
-					[$rrd_ids[0], get_request_var('id')]);
+			$rrd_settings = reportit_get_data_item((int) ($rrd_ids[0] ?? 0), (int) get_request_var('id'));
 
+			if (cacti_sizeof($rrd_settings)) {
 				print "<tr><td class='textArea'>
 					<p>" . __('Click \'Continue\' to Copy the Settings to the other Data Sources.', 'reportit') . '</p>';
 
 				print __('Selected Data Source as Reference:', 'reportit');
 
-				print '<b><br>&#160' . html_escape($rrd_settings[0]['name_cache']) . '</b><p></p>';
-				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . $rrd_settings[0]['timezone'] . '</b><p></p>';
-				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_day'] . '-' . $rrd_settings[0]['end_day']) . '</b><p></p>';
-				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . ($rrd_settings[0]['start_time'] . '-' . $rrd_settings[0]['end_time']) . '</b><p></p>';
+				print '<b><br>&#160' . html_escape($ds_list[0]) . '</b><p></p>';
+				print __('Time Zone:', 'reportit') . '<br>&#160 <b>' . html_escape($rrd_settings['timezone']) . '</b><p></p>';
+				print __('Weekdays:', 'reportit') . '<br>&#160 <b>' . html_escape($rrd_settings['start_day'] . '-' . $rrd_settings['end_day']) . '</b><p></p>';
+				print __('Shifttime:', 'reportit') . '<br>&#160 <b>' . html_escape($rrd_settings['start_time'] . '-' . $rrd_settings['end_time']) . '</b><p></p>';
 
 				print '</td></tr>';
+			} elseif (cacti_sizeof($ds_list)) {
+				print "<tr><td class='odd'><span class='textError'>" . __('The settings were not copied, because the selected Data Source is not part of the Report.', 'reportit') . '</span></td></tr>';
 			}
 		}
 
 		if (empty($ds_list)) {
 			print "<tr><td class='odd''><span class='textError'>" . __('You must select at least one Report.', 'reportit') . '</span></td></tr>';
 
+			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>";
+		} elseif (get_request_var('drp_action') == '2' && !cacti_sizeof($rrd_settings)) {
 			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>";
 		} else {
 			$save_html = "<input class='cactiReturnTo' data-url='reportit.php' type='button' value='" . __('Cancel', 'reportit') . "'>&nbsp;
@@ -2233,7 +2242,7 @@ function form_actions(): void {
 				<input type='hidden' name='action' value='actions'>
 				<input type='hidden' name='selected_items' value='" . serialize($rrd_ids) . "'>
 				<input type='hidden' name='tab' value='items'>
-				<input type='hidden' name='reference_items' value='" . (isset($rrd_settings) ? serialize($rrd_settings) : '') . "'>
+				<input type='hidden' name='reference_item' value='" . (int) ($rrd_settings['id'] ?? 0) . "'>
 				<input type='hidden' name='drp_action' value='" . get_request_var('drp_action') . "'>
 				$save_html
 			</td>

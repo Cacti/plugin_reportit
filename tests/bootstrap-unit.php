@@ -290,8 +290,46 @@ if (!function_exists('cacti_sizeof')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($realm) {
-		return true;
+	function is_realm_allowed($realm, $check_user = false) {
+		if ($check_user === false) {
+			return true;
+		}
+
+		// another user's realm is always read from the database
+		return db_fetch_cell_prepared('SELECT realm_id FROM user_auth_realm WHERE user_id = ? AND realm_id = ? UNION
+			SELECT realm_id FROM user_auth_group_realm AS uagr WHERE uagr.realm_id = ? AND uagm.user_id = ?',
+			[$check_user, $realm, $realm, $check_user]) > 0;
+	}
+}
+
+if (!function_exists('db_qstr')) {
+	function db_qstr($value) {
+		return "'" . addslashes((string) $value) . "'";
+	}
+}
+
+if (!function_exists('get_simple_device_perms')) {
+	/**
+	 * Tells whether a user may view every device; the users in __test_simple_perms do.
+	 *
+	 * @param mixed $user The user id.
+	 *
+	 * @return bool True if the user may view every device.
+	 */
+	function get_simple_device_perms($user) {
+		return in_array($user, $GLOBALS['__test_simple_perms'] ?? [], true);
+	}
+}
+
+if (!function_exists('get_policies')) {
+	function get_policies($user_id) {
+		return [['id' => $user_id, 'type' => 'user', 'name' => 'user', 'policy_graphs' => 2, 'policy_hosts' => 2, 'policy_graph_templates' => 2, 'policy_trees' => 2]];
+	}
+}
+
+if (!function_exists('get_policy_where')) {
+	function get_policy_where($graph_auth_method, $policies, $sql_where) {
+		return $sql_where . ' AND (h.id IN (SELECT item_id FROM user_auth_perms WHERE user_id = ' . $policies[0]['id'] . ' AND type = 3))';
 	}
 }
 

@@ -31,6 +31,23 @@ require_once $config['base_path'] . '/plugins/reportit/lib/funct_shared.php';
 
 $args = json_decode($argv[1], true);
 
+// which of the graphs Cacti shows to the user, and which of the data sources the user may use in a report
+if (isset($args['user'])) {
+	$total = 0;
+	$ids   = fn (array $values): string => implode(',', array_map('intval', $values));
+
+	print json_encode([
+		'graphs'       => array_map('intval', array_column(get_allowed_graphs('gl.id IN (' . $ids($args['graphs']) . ')', 'gl.id', '', $total, (int) $args['user']), 'local_graph_id')),
+		'data_sources' => array_map('intval', array_column(db_fetch_assoc('SELECT dl.id
+			FROM data_local AS dl
+			WHERE dl.id IN (' . $ids($args['data_sources']) . ')
+			AND ' . reportit_device_sql((int) $args['user'], 'dl') . '
+			ORDER BY dl.id'), 'id')),
+	]);
+
+	exit;
+}
+
 print json_encode([
 	'unused'     => reportit_get_unused_data_sources((int) $args['data_template_id'], $args['used_ids']),
 	'measurands' => reportit_get_measurands_using_data_sources((int) $args['template_id'], $args['names']),

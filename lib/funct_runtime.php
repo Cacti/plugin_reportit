@@ -32,12 +32,13 @@ if (!defined('REPORTIT_RETRY_SENDING')) {
  * not already exist) and seeds it with one row per configured data
  * item id. Called when a report is first run/scheduled.
  *
- * @param int $report_id The plugin_reportit_reports id to create the
- *                       results table for.
+ * @param int   $report_id The plugin_reportit_reports id to create the
+ *                         results table for.
+ * @param int[] $skipped   The ids of data items this run does not use.
  *
  * @return void
  */
-function create_result_table(int $report_id): void {
+function create_result_table(int $report_id, array $skipped = []): void {
 	// Create the sql syntax
 	db_execute("CREATE TABLE IF NOT EXISTS plugin_reportit_results_$report_id (
 		`id` int(11) NOT NULL DEFAULT 0,
@@ -48,8 +49,52 @@ function create_result_table(int $report_id): void {
 	db_execute_prepared("INSERT INTO plugin_reportit_results_$report_id
 		SELECT `id`
 		FROM plugin_reportit_data_items
-		WHERE report_id = ?",
+		WHERE report_id = ?" . (cacti_sizeof($skipped) ? ' AND id NOT IN (' . implode(',', array_map('intval', $skipped)) . ')' : ''),
 		[$report_id]);
+}
+
+/**
+ * Checks whether the owner of a report was deleted, and tells the
+ * administrator in the log what to do. Such a report may use no device, unless
+ * Cacti runs without authentication. Called before a report is calculated and
+ * when it has no results to send.
+ *
+ * @param int $report_id The plugin_reportit_reports id.
+ * @param int $owner     The user id of the owner.
+ *
+ * @return bool True if the owner was deleted.
+ */
+function reportit_owner_was_deleted(int $report_id, int $owner): bool {
+	if (read_config_option('auth_method') == '0' || reportit_user_exists($owner)) {
+		return false;
+	}
+
+	cacti_log("NOTE: Report $report_id was not run or sent, because its owner, the user with the id $owner, was deleted. A report manager has to take ownership of it or give it another owner.", false, 'REPORTIT');
+
+	return true;
+}
+
+/**
+ * Removes data items from the definitions of a report run. runtime() reads the
+ * items, their high speed counters and their maxima by position, so all three
+ * lists keep the same order.
+ *
+ * @param array $definitions The report definitions, see get_report_definitions().
+ * @param int[] $skipped     The ids of the data items to leave out.
+ *
+ * @return array The definitions without these data items.
+ */
+function reportit_skip_data_items(array $definitions, array $skipped): array {
+	$used = fn ($item) => !in_array((int) $item['id'], $skipped, true);
+
+	$definitions['data_items']    = array_values(array_filter($definitions['data_items'], $used));
+	$definitions['high_counters'] = array_values(array_filter($definitions['high_counters'], $used));
+
+	foreach ($definitions['maxRRDValues'] as $key => $items) {
+		$definitions['maxRRDValues'][$key] = array_values(array_filter($items, $used));
+	}
+
+	return $definitions;
 }
 
 /**
@@ -116,6 +161,10 @@ function get_report_definitions(int $report_id): array {
 		WHERE a.report_id = ?
 		ORDER BY a.id',
 		[$report_id]);
+
+	// a failed query leaves the report without data items, as an empty one
+	$data_items    = is_array($data_items) ? $data_items : [];
+	$high_counters = is_array($high_counters) ? $high_counters : [];
 
 	// Fetch all template informations
 	$template = db_fetch_row_prepared('SELECT *
@@ -681,9 +730,9 @@ function check_rra_header(array &$rra_data): void {
  * @param bool      $claimed    True when a retry already marked the
  *                              mail as being sent.
  *
- * @return string An empty string once the report is stored, or
- *                'Export Failed' if the report's data couldn't be
- *                retrieved.
+ * @return string An empty string once the report is stored, or when none
+ *                of its results may be sent, or 'Export Failed' if the
+ *                report's data couldn't be retrieved.
  */
 function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0, $start_time = false, bool $claimed = false): string {
 	$report = db_fetch_row_prepared('SELECT *
@@ -726,6 +775,17 @@ function reportit_prepare_store_report_results(int $report_id, int $queue_id = 0
 		}
 
 		return 'Export Failed';
+	}
+
+	// the permissions of the owner may have changed since the results were stored
+	if ($data['report_results'] === []) {
+		if (!reportit_owner_was_deleted($report_id, (int) ($report['user_id'] ?? 0))) {
+			cacti_log("NOTE: ReportIt Report $report_id was not sent, because it has no results that its owner may view. No retry is planned.", false, 'REPORTIT');
+		}
+
+		reportit_clear_retry($report_id);
+
+		return '';
 	}
 
 	if ($format != 'None') {

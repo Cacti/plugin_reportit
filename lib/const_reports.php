@@ -404,7 +404,10 @@ $owner_sql = 'SELECT user_auth.id, user_auth.username AS name
 		FROM user_auth_group_members AS gm
 		INNER JOIN user_auth_group_realm AS gr
 		ON gm.group_id = gr.group_id
-		WHERE gr.realm_id = ' . REPORTIT_USER_OWNER . '
+		INNER JOIN user_auth_group AS ag
+		ON ag.id = gm.group_id
+		WHERE ag.enabled = \'on\'
+		AND gr.realm_id = ' . REPORTIT_USER_OWNER . '
 	) AS group_member
 	ON group_member.user_id = user_auth.id
 	WHERE group_member.user_id IS NOT NULL OR user_realm.user_id IS NOT NULL';
@@ -464,9 +467,10 @@ $form_array_general = [
 	],
 	'graph_permission' => [
 		'friendly_name' => __('Enable Use of Graph Permissions', 'reportit'),
-		'description'   => __('If enabled (default) the list of available data items will be filtered automatically by owner\'s graph permission: \'by device\'.', 'reportit'),
+		'description'   => __('If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns.', 'reportit'),
 		'method'        => 'checkbox',
 		'value'         => '|arg1:graph_permission|',
+		'form_id'       => '|arg1:id|',
 		'default'       => 'on',
 	],
 	'auto_email' => [

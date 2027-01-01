@@ -2,6 +2,16 @@
 
 --- develop ---
 
+* issue#208: List, add and use only data sources that the owner of a report may view: on the pages, in automatic lists and when a report runs; a data item the owner may not view stays in the report, is marked in the list and is left out of the results
+* issue#208: Show, export and mail the stored results of a report only for devices its owner may view at that time, also when a mail is sent again; hiding results deletes nothing, a later run stores only the results it may use, and a run that may use no data item keeps the results and the time of the last run
+* issue#208: Use a data source without a device when Cacti shows one of its graphs to the owner of the report, and list such data sources in the data items of a report
+* issue#208: Name a report whose owner was deleted in the Cacti log instead of running it. Upgrade note: such a report is no longer run and its results are not shown until a report manager takes ownership of it or gives it another owner
+* issue#208: Show the names of data sources on the data item pages of a report only when the current user may view them; whoever may open a report sees the names in its results
+* issue#208: Let only a report manager turn off "Enable Use of Graph Permissions", which had no effect before, and only for a report that a report manager owns; the report then uses the data sources of every device, and everyone who may open or receive it sees them. Taking ownership of a report turns it on
+* issue#208: Check the ReportIt permissions of a user as Cacti does, so only enabled groups count
+* issue#208: Show only the user's own reports in the report viewer unless public reports are chosen
+* issue#208: Escape the stored settings of a data item on the Copy Settings page, in the data item list and in the Top 10 graphs, and save the settings of a data item only when the report has it
+* issue#208: Copy the settings of a data item from the database, so they are no longer lost when its name or subhead has a quote
 * issue#206: On Cacti 1.2, send a report again, instead of dropping it, when its queue entry or notification list cannot be read and nothing was delivered
 * issue#204: Do not send a scheduled report again to recipients who already received it when another recipient was refused
 * security#200: Accept the report and template bulk actions and the template import only as a POST, which Cacti's CSRF token check covers

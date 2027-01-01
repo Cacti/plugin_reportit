@@ -57,7 +57,7 @@ it('shows the graph of the current report for a link to an archived one', functi
 	$_SESSION['sess_user_id'] = 1;
 
 	$GLOBALS['__test_headers']                = [];
-	$GLOBALS['__test_db_fetch_row_prepared']  = fn ($sql) => ['id' => 4, 'template_id' => 2, 'user_id' => '1', 'public' => '', 'full_name' => 'Admin', 'username' => 'admin', 'start_date' => '2026-01-01', 'end_date' => '2026-01-31'];
+	$GLOBALS['__test_db_fetch_row_prepared']  = fn ($sql) => ['id' => 4, 'template_id' => 2, 'user_id' => '1', 'graph_permission' => 'on', 'public' => '', 'full_name' => 'Admin', 'username' => 'admin', 'start_date' => '2026-01-01', 'end_date' => '2026-01-31'];
 	$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql) => '12';
 	$GLOBALS['__test_request']                = ['id' => '4', 'rrd' => '8'] + $request;
 

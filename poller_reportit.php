@@ -186,6 +186,7 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 
 	$start      = microtime(true);
 	$start_time = time();
+	$calculated = true;
 
 	$report = db_fetch_row_prepared("SELECT report.*
 		FROM plugin_reportit_reports AS report
@@ -219,7 +220,7 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 				reportit_clear_retry((int) $report_id);
 			}
 
-			runtime($report_id, $queue_id, $start_time);
+			$calculated = runtime($report_id, $queue_id, $start_time) !== false;
 		} else {
 			$report_id = $report['id'];
 			run_error(10, $report_id);
@@ -232,15 +233,18 @@ function run_report($report_id, $queue_id = 0, ?int $retry = null): void {
 
 	cacti_log("REPORTIT STATS: Time:$time Report:'{$report['name']}' Id:$report_id Emails:$email_counter Exports:$export_counter PeakMemory:{$usage['peak']}", $run_verb, 'SYSTEM');
 
-	db_execute_prepared('UPDATE plugin_reportit_reports
-		SET last_started = ?, last_runtime = ?
-		WHERE id = ?',
-		[
-			date('Y-m-d H:i:s', $start_time),
-			$end - $start,
-			$report_id
-		]
-	);
+	// a run the permissions of the owner stopped leaves the data of the last run as it is
+	if ($calculated) {
+		db_execute_prepared('UPDATE plugin_reportit_reports
+			SET last_started = ?, last_runtime = ?
+			WHERE id = ?',
+			[
+				date('Y-m-d H:i:s', $start_time),
+				$end - $start,
+				$report_id
+			]
+		);
+	}
 
 	exit(0);
 }
@@ -335,7 +339,8 @@ function run_error(int $code, int $RID = 0, int $DID = 0, string $notice = ''): 
  * @param int $start_time The Unix timestamp this run started at, used
  *                        for logging/statistics.
  *
- * @return mixed
+ * @return mixed False when the report was not calculated, because its owner
+ *               was deleted or may view the device of none of its data items.
  *
  * @global array $timezones                Map of timezone identifiers
  *                                         used when rendering
@@ -412,6 +417,11 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 		$report_settings = [];
 	}
 
+	// ----- A report without an owner may use no device, so it keeps its last results -----
+	if (reportit_owner_was_deleted((int) $report_id, (int) $report_settings['user_id'])) {
+		return reportit_run_skipped((int) $report_id);
+	}
+
 	$rs_def = '';
 	$sp_def = '';
 
@@ -432,6 +442,15 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	// ----- Fetch all necessary data for building a report -----
 	$report_definitions = get_report_definitions($report_id);
 
+	// ----- Leave out the data items the owner of the report may not view -----
+	$skipped_items = array_values(array_diff(array_map('intval', array_column($report_definitions['data_items'], 'id')), reportit_usable_data_items((int) $report_id)));
+
+	if (cacti_sizeof($skipped_items)) {
+		cacti_log('NOTE: Report ' . $report_id . ' does not use ' . cacti_sizeof($skipped_items) . ' of its data items, because the owner of the report may not view their Devices.', false, 'REPORTIT');
+
+		$report_definitions = reportit_skip_data_items($report_definitions, $skipped_items);
+	}
+
 	debug($report_definitions, 'Definitions');
 
 	// ----- Define variable for dynamic time frame -----
@@ -449,6 +468,11 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 
 	// ----- Get number of RRD datasources -----
 	$number_of_rrds = cacti_count($report_definitions['data_items']);
+
+	// ----- The results of the last run stay as they are when no item may be used -----
+	if (!$number_of_rrds && cacti_sizeof($skipped_items)) {
+		return reportit_run_skipped((int) $report_id);
+	}
 
 	// ----- ERROR CHECK (2) -----
 	// Check number of defined RRDs
@@ -488,7 +512,7 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 	db_execute("DROP TABLE IF EXISTS plugin_reportit_results_$report_id");
 
 	// Create new table for saving our results
-	create_result_table($report_id);
+	create_result_table($report_id, $skipped_items);
 
 	// Set variable to control creation of new columns
 	$create_result_table_columns = false;
@@ -1036,6 +1060,22 @@ function runtime($report_id, $queue_id, $start_time = 0) {
 }
 
 /**
+ * Ends a run that leaves the stored results of a report as they are. Called
+ * from runtime() when the report may use none of its data items.
+ *
+ * @param int $report_id The plugin_reportit_reports id.
+ *
+ * @return bool Always false, the return value of runtime() for such a run.
+ */
+function reportit_run_skipped(int $report_id): bool {
+	in_process($report_id, 0);
+
+	unregister_process('reportit', 'report', $report_id);
+
+	return false;
+}
+
+/**
  * Rebuilds a report's list of data items: removes any rrdlist entries
  * that no longer exist, then re-adds all items currently matching the
  * report's configured Device Template Filter and Data Source Filter.
@@ -1176,6 +1216,12 @@ function autorrdlist($reportid): void {
 		$sql .= ' AND a.name_cache LIKE ?';
 		$sql_params[] = '%' . $report_data['data_source_filter'] . '%';
 	}
+
+	// only the data sources the owner of the report may view
+	$sql .= ' AND a.local_data_id IN (
+		SELECT dl.id
+		FROM data_local AS dl
+		WHERE ' . reportit_report_device_sql((int) $reportid, 'dl') . ')';
 
 	$sql .= ' ORDER BY a.name_cache';
 

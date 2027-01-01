@@ -175,7 +175,8 @@ function api_reportit_run_report(int $id): void {
 
 /**
  * Transfers ownership of a report to a different user. Called from the
- * report list's/report edit page's ownership-transfer action.
+ * report list's/report edit page's ownership-transfer action. The report uses
+ * the graph permissions of the new owner until that owner turns them off.
  *
  * @param int $id   The plugin_reportit_reports id whose owner is being
  *                  changed.
@@ -184,7 +185,7 @@ function api_reportit_run_report(int $id): void {
  * @return void
  */
 function api_reportit_take_ownership(int $id, int $user): void {
-	db_execute_prepared('UPDATE plugin_reportit_reports SET user_id = ? WHERE id = ?', [$user, $id]);
+	db_execute_prepared('UPDATE plugin_reportit_reports SET user_id = ?, graph_permission = \'on\' WHERE id = ?', [$user, $id]);
 }
 
 /**
@@ -218,15 +219,22 @@ function api_reportit_remove_data_sources(int $id, array $items): void {
 /**
  * Adds newly selected RRD/graph items to a report's data item list,
  * applying the report's configured item presets (or a minimal default
- * row set if no presets exist) to each newly inserted item. Called from
- * the report's items tab 'add' action.
+ * row set if no presets exist) to each newly inserted item. Adds only
+ * those that the current user and the report's owner may view. Called
+ * from the report's items tab 'add' action.
  *
  * @param int   $id             The report id to add data source items to.
  * @param array $selected_items The selected RRD/graph item ids to add.
  *
- * @return void
+ * @return bool True if every selected item was added.
  */
-function api_reportit_add_data_source(int $id, array $selected_items): void {
+function api_reportit_add_data_source(int $id, array $selected_items): bool {
+	$addable = reportit_addable_data_sources($id, $selected_items, (int) my_id());
+
+	if (!cacti_sizeof($addable)) {
+		return false;
+	}
+
 	$enable_tmz	 = read_config_option('reportit_use_tmz');
 	$tmz		       = ($enable_tmz) ? "'GMT'" : "'" . date('T') . "'";
 	$columns	    = '';
@@ -258,7 +266,7 @@ function api_reportit_add_data_source(int $id, array $selected_items): void {
 		$values .= ', ' . db_qstr($id);
 	}
 
-	foreach ((array) $selected_items as $rd) {
+	foreach ($addable as $rd) {
 		$rrd .= "($rd $values),";
 	}
 
@@ -267,33 +275,57 @@ function api_reportit_add_data_source(int $id, array $selected_items): void {
 
 	// save
 	db_execute("REPLACE INTO plugin_reportit_data_items ($columns) VALUES $rrd");
+
+	return cacti_sizeof($addable) == cacti_sizeof(array_unique($selected_items));
+}
+
+/**
+ * Returns a data item of a report. Called before the settings of a data item
+ * are saved or copied, which is only done for an item of that report.
+ *
+ * @param int $id        The data item id.
+ * @param int $report_id The report id.
+ *
+ * @return array The data item, empty if the report does not have it.
+ */
+function reportit_get_data_item(int $id, int $report_id): array {
+	$data_item = db_fetch_row_prepared('SELECT *
+		FROM plugin_reportit_data_items
+		WHERE id = ?
+		AND report_id = ?',
+		[$id, $report_id]);
+
+	return is_array($data_item) ? $data_item : [];
 }
 
 /**
  * Bulk-updates the timespan fields (start/end day and time, timezone)
- * on all of a report's data items from a single reference item's
- * values. Called from the report's items tab 'apply to all' action.
+ * on all of a report's data items from the stored values of one of them.
+ * Writes nothing if the report does not have that item. Called from the
+ * report's items tab 'copy settings' action.
  *
- * @param int    $id              The report id whose data items should
- *                                be updated.
- * @param string $reference_items A serialized array whose first
- *                                element supplies the reference
- *                                timespan values.
+ * @param int $id           The report id whose data items should be
+ *                          updated.
+ * @param int $reference_id The id of the data item to copy from.
  *
- * @return void
+ * @return bool True if the settings were copied.
  */
-function api_reportit_update_data_source(int $id, string $reference_items): void {
-	$reference_items = unserialize(stripslashes($reference_items), ['allowed_classes' => false]);
+function api_reportit_update_data_source(int $id, int $reference_id): bool {
+	$reference = reportit_get_data_item($reference_id, $id);
 
-	db_execute_prepared('UPDATE plugin_reportit_data_items
+	if (!cacti_sizeof($reference)) {
+		return false;
+	}
+
+	return (bool) db_execute_prepared('UPDATE plugin_reportit_data_items
 		SET start_day = ?, end_day = ?, start_time = ?, end_time = ?, timezone = ?
 		WHERE report_id = ?',
 		[
-			$reference_items[0]['start_day'],
-			$reference_items[0]['end_day'],
-			$reference_items[0]['start_time'],
-			$reference_items[0]['end_time'],
-			$reference_items[0]['timezone'],
+			$reference['start_day'],
+			$reference['end_day'],
+			$reference['start_time'],
+			$reference['end_time'],
+			$reference['timezone'],
 			$id
 		]
 	);

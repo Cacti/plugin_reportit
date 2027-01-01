@@ -390,16 +390,11 @@ describe('report ownership', function () {
 		expect(true)->toBeTrue();
 	});
 
-	it('looks up a realm with bound ids', function () {
-		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) {
-			$GLOBALS['__test_db_calls'][] = ['sql' => $sql, 'params' => $params];
-
-			return '1';
-		};
+	it('asks Cacti for the realm of the given user', function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => $params === [1, 7, 7, 1] ? '7' : '';
 
 		expect(user_auth_realm(7, 1))->toBeTrue()
-			->and($GLOBALS['__test_db_calls'][0]['params'])->toBe([7, 7, 1])
-			->and($GLOBALS['__test_db_calls'][0]['sql'])->not->toContain('= 7');
+			->and(user_auth_realm(8, 1))->toBeFalse();
 	});
 });
 
@@ -410,7 +405,7 @@ describe('report ownership', function () {
 function reportit_test_admin_realm(bool $admin, mixed $cell = ''): void {
 	$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) use ($admin, $cell) {
 		if (strpos($sql, 'user_auth_realm') !== false) {
-			return ($admin && $params[0] === REPORTIT_USER_ADMIN) ? '1' : '';
+			return ($admin && $params[1] === REPORTIT_USER_ADMIN) ? '1' : '';
 		}
 
 		return $cell;
@@ -487,4 +482,96 @@ describe('the owner a report is saved with', function () {
 
 		expect(reportit_report_owner_to_save(3, $owner))->toBe(5);
 	})->with(['none' => null, 'empty' => '', 'zero' => '0', 'not a number' => 'x']);
+});
+
+describe('the devices a user or a report may use', function () {
+	beforeEach(function () {
+		$this->auth_method = '1';
+		$this->report      = ['user_id' => '5', 'graph_permission' => 'on'];
+
+		$GLOBALS['__test_simple_perms']           = [4];
+		$GLOBALS['__test_read_config_option']     = fn ($name) => ['auth_method' => $this->auth_method, 'graph_auth_method' => '1'][$name] ?? '';
+		$GLOBALS['__test_db_fetch_row_prepared']  = fn ($sql, $params) => $this->report;
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $params) {
+			if (strpos($sql, 'user_auth_realm') !== false) {
+				return $params[0] === 6 && $params[1] === REPORTIT_USER_ADMIN ? '1' : '';
+			}
+
+			return in_array($params[0], [4, 5, 6], true) ? (string) $params[0] : '';
+		};
+	});
+
+	afterEach(function () {
+		$_SESSION['sess_user_id'] = 1;
+
+		unset($GLOBALS['__test_simple_perms'], $GLOBALS['__test_read_config_option'], $GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_cell_prepared']);
+		reportit_test_set_db_fetch_assoc_return([]);
+	});
+
+	it('uses the graph permissions of the user', function () {
+		expect(reportit_device_sql(4, 'dl'))->toBe('1 = 1')
+			->and(reportit_device_sql(5, 'dl'))->toStartWith('(dl.host_id IN (SELECT h.id')->toContain("h.deleted = ''")->toContain('dl.host_id = 0')->toContain('user_id = 5')
+			->and(reportit_device_sql(9, 'dl'))->toBe('1 = 0')
+			->and(reportit_device_sql(0, 'dl'))->toBe('1 = 0');
+
+		$this->auth_method = '0';
+
+		expect(reportit_device_sql(5, 'dl'))->toBe('1 = 1');
+	});
+
+	it('uses the graph permissions of the report owner, unless a report manager turned that off', function (mixed $report, string $expected) {
+		$this->report = $report;
+
+		expect(reportit_report_device_sql(3, 'dl'))->toContain($expected);
+	})->with([
+		'on'                   => [['user_id' => '5', 'graph_permission' => 'on'], 'user_id = 5'],
+		'off'                  => [['user_id' => '5', 'graph_permission' => ''], 'user_id = 5'],
+		'on, report manager'   => [['user_id' => '6', 'graph_permission' => 'on'], 'user_id = 6'],
+		'off, report manager'  => [['user_id' => '6', 'graph_permission' => ''], '1 = 1'],
+		'an owner who is gone' => [['user_id' => '9', 'graph_permission' => ''], '1 = 0'],
+		'no report'            => [[], '1 = 0'],
+	]);
+
+	it('saves the graph permission setting as off only by a report manager for a report manager', function (int $user, int $owner, bool $enabled, string $expected) {
+		$_SESSION['sess_user_id'] = $user;
+
+		expect(reportit_graph_permission_to_save($enabled, $owner))->toBe($expected);
+	})->with([
+		'turned off by a report manager, for a report manager' => [6, 6, false, ''],
+		'turned off by a report manager, for another owner'    => [6, 5, false, 'on'],
+		'turned off by the owner'                              => [5, 5, false, 'on'],
+		'turned off by a user, for a report manager'           => [5, 6, false, 'on'],
+		'left on by a report manager'                          => [6, 6, true, 'on'],
+	]);
+
+	it('returns the ids of the data items a run uses, none when they cannot be read', function () {
+		reportit_test_set_db_fetch_assoc_return([['id' => '11'], ['id' => '12']]);
+
+		expect(reportit_usable_data_items(3))->toBe([11, 12]);
+
+		reportit_test_set_db_fetch_assoc_return(false);
+
+		expect(reportit_usable_data_items(3))->toBe([]);
+	});
+
+	it('checks the data sources to add for the user and the owner', function () {
+		reportit_test_set_db_fetch_assoc_return([['id' => '11']]);
+
+		$GLOBALS['__test_db_calls'] = [];
+
+		expect(reportit_addable_data_sources(3, ['11', '12', '11', 'x'], 6))->toBe([11]);
+
+		$call = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'data_local') !== false))[0];
+
+		expect($call['params'])->toBe([11, 12])
+			->and($call['sql'])->toContain('user_id = 6')->toContain('user_id = 5')
+			->and(reportit_addable_data_sources(3, ['x'], 6))->toBe([]);
+	});
+
+	it('names a data source only when the query for the user finds it', function () {
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => strpos($sql, 'name_cache') === false ? '5' : ($params === [11] ? 'Traffic' : '');
+
+		expect(reportit_data_source_name(11, 5))->toBe('Traffic')
+			->and(reportit_data_source_name(12, 5))->toBe('Restricted');
+	});
 });

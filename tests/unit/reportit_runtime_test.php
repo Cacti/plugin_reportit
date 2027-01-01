@@ -53,6 +53,47 @@ function reportit_test_shifts(string $timezone, string $from, string $to, string
 	return $shifts;
 }
 
+describe('data items a run does not use', function () {
+	it('has no data items when they cannot be read', function () {
+		$GLOBALS['__test_db_fetch_row_prepared']   = fn ($sql, $params) => ['id' => '3', 'template_id' => '2', 'data_template_id' => '1', 'ds_type' => '1', 'maximum' => '100'];
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = fn ($sql, $params) => strpos($sql, 'plugin_reportit_data_items') !== false ? false : [];
+
+		$definitions = get_report_definitions(3);
+
+		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_assoc_prepared']);
+
+		expect($definitions['data_items'])->toBe([])
+			->and($definitions['high_counters'])->toBe([]);
+	});
+
+	it('takes them out of every list that is read by position', function () {
+		$definitions = reportit_skip_data_items([
+			'report'        => ['id' => 3],
+			'data_items'    => [['id' => '11', 'maxValue' => 1], ['id' => '12', 'maxValue' => 2], ['id' => '13', 'maxValue' => 3]],
+			'high_counters' => [['id' => '11', 'maxHighValue' => 1], ['id' => '12', 'maxHighValue' => 2], ['id' => '13', 'maxHighValue' => 3]],
+			'maxRRDValues'  => [[['id' => '11', 'maxRRDValue' => 1], ['id' => '12', 'maxRRDValue' => 2], ['id' => '13', 'maxRRDValue' => 3]], [['id' => '12', 'maxRRDValue' => 5], ['id' => '13', 'maxRRDValue' => 6]]],
+		], [12]);
+
+		expect($definitions)->toBe([
+			'report'        => ['id' => 3],
+			'data_items'    => [['id' => '11', 'maxValue' => 1], ['id' => '13', 'maxValue' => 3]],
+			'high_counters' => [['id' => '11', 'maxHighValue' => 1], ['id' => '13', 'maxHighValue' => 3]],
+			'maxRRDValues'  => [[['id' => '11', 'maxRRDValue' => 1], ['id' => '13', 'maxRRDValue' => 3]], [['id' => '13', 'maxRRDValue' => 6]]],
+		]);
+	});
+
+	it('gives them no row in the result table', function (array $skipped, string $expected) {
+		$GLOBALS['__test_db_calls'] = [];
+
+		create_result_table(3, $skipped);
+
+		expect(trim((string) preg_replace('/\s+/', ' ', end($GLOBALS['__test_db_calls'])['sql'])))->toEndWith($expected);
+	})->with([
+		'none' => [[], 'WHERE report_id = ?'],
+		'two'  => [[12, 13], 'WHERE report_id = ? AND id NOT IN (12,13)'],
+	]);
+});
+
 describe('working-hours shifts', function () {
 	it('keeps the local shift times after a spring change on a weekend', function () {
 		$shifts = reportit_test_shifts('America/New_York', '2026-03-02', '2026-03-13');
@@ -123,7 +164,47 @@ describe('parsing rrdtool fetch output', function () {
 	});
 });
 
+/**
+ * Gives every report one stored result.
+ */
+function reportit_test_store_result(): void {
+	$GLOBALS['__test_db_fetch_assoc'] = fn ($sql) => strpos($sql, 'plugin_reportit_results_') !== false ? [['id' => '11']] : [];
+}
+
 describe('storing the report results', function () {
+	beforeEach(function () {
+		reportit_test_store_result();
+	});
+
+	afterEach(function () {
+		unset($GLOBALS['__test_db_fetch_assoc']);
+	});
+
+	it('sends nothing, plans no retry and logs the reason when no result may be sent', function (string $owner, string $message) {
+		$GLOBALS['__test_db_fetch_assoc']         = fn ($sql) => [];
+		$GLOBALS['__test_db_fetch_row_prepared']  = fn ($sql, $params) => strpos($sql, 'user_auth') !== false ? [] : ['id' => 3, 'user_id' => '7', 'graph_permission' => 'on', 'name' => 'Traffic', 'template_id' => 1, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'email_subject' => '', 'email_body' => '', 'email_format' => 'None'];
+		$GLOBALS['__test_db_fetch_cell_prepared'] = fn ($sql, $params) => $owner;
+		$GLOBALS['__test_db_calls']               = [];
+		$GLOBALS['__test_cacti_log']              = [];
+		$GLOBALS['__test_sql_saves']              = [];
+
+		$result = reportit_prepare_store_report_results(3, 8, time());
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = null;
+
+		unset($GLOBALS['__test_db_fetch_cell_prepared']);
+
+		$writes = array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_execute_prepared');
+
+		expect($result)->toBe('')
+			->and($GLOBALS['__test_sql_saves'])->toBe([])
+			->and(end($writes)['sql'])->toContain('SET retry_count = 0, retry_time = 0')
+			->and($GLOBALS['__test_cacti_log'])->toBe([$message]);
+	})->with([
+		'the owner may view none of them' => ['7', 'NOTE: ReportIt Report 3 was not sent, because it has no results that its owner may view. No retry is planned.'],
+		'the owner was deleted'           => ['', 'NOTE: Report 3 was not run or sent, because its owner, the user with the id 7, was deleted. A report manager has to take ownership of it or give it another owner.'],
+	]);
+
 	it('hands the report to the report queue for its notifications', function () {
 		if (!defined('CACTI_VERSION')) {
 			define('CACTI_VERSION', '1.2.32');
@@ -160,7 +241,13 @@ describe('storing the report results', function () {
 });
 
 describe('retrying a report whose mail failed', function () {
+	afterEach(function () {
+		unset($GLOBALS['__test_db_fetch_assoc']);
+	});
+
 	beforeEach(function () {
+		reportit_test_store_result();
+
 		$GLOBALS['__test_db_calls']  = [];
 		$GLOBALS['__test_cacti_log'] = [];
 	});

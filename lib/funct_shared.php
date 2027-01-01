@@ -119,13 +119,8 @@ function get_prepared_report_data(int $report_id, string $type, string $sql_wher
 	switch ($type) {
 		case 'view':
 		case 'export':
-			$sql = "SELECT c.name_cache, b.*, a.*
-				FROM plugin_reportit_results_$report_id AS a
-				INNER JOIN plugin_reportit_data_items AS b
-				ON a.id = b.id
-				AND b.report_id = $report_id
-				INNER JOIN data_template_data AS c
-				ON c.local_data_id = a.id
+			$sql = 'SELECT c.name_cache, b.*, a.*
+				FROM ' . reportit_results_source($report_id) . "
 				$sql_where";
 
 			break;
@@ -1687,4 +1682,188 @@ function import_template($report_template, int $data_template_id): array {
 	}
 
 	return $invalid;
+}
+
+/**
+ * Whether a user still exists. Called for the owner of a report, which stays
+ * the owner when the user is deleted.
+ *
+ * @param int $user_id The user id.
+ *
+ * @return bool True if Cacti has the user.
+ */
+function reportit_user_exists(int $user_id): bool {
+	return $user_id > 0 && (bool) db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', [$user_id]);
+}
+
+/**
+ * Returns the SQL condition for the data sources a user may view under Cacti's
+ * graph permissions: those on a device the user may view and, without a device,
+ * those in a graph Cacti shows to the user. Called wherever data sources are
+ * listed for, or used on behalf of, a user.
+ *
+ * @param int    $user_id The user id.
+ * @param string $alias   The alias of the data_local table in the query.
+ *
+ * @return string The condition; one that is always true for a user who may
+ *                view every device, and never true for an unknown user.
+ */
+function reportit_device_sql(int $user_id, string $alias): string {
+	if (read_config_option('auth_method') == '0') {
+		return '1 = 1';
+	}
+
+	if (!reportit_user_exists($user_id)) {
+		return '1 = 0';
+	}
+
+	if (get_simple_device_perms($user_id)) {
+		return '1 = 1';
+	}
+
+	$graph_auth_method = read_config_option('graph_auth_method');
+	$policies          = get_policies($user_id);
+
+	$devices = 'SELECT h.id
+		FROM host AS h
+		LEFT JOIN graph_local AS gl
+		ON h.id = gl.host_id
+		LEFT JOIN graph_templates AS gt
+		ON gt.id = gl.graph_template_id
+		LEFT JOIN host_template AS ht
+		ON h.host_template_id = ht.id
+		' . get_policy_where($graph_auth_method, $policies, "WHERE h.deleted = ''");
+
+	// as get_allowed_graphs(); a data source in no graph passes when the user may view every graph
+	$deviceless = 'SELECT dg.id
+		FROM data_local AS dg
+		LEFT JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dg.id
+		LEFT JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		LEFT JOIN graph_local AS gl
+		ON gl.id = gti.local_graph_id
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
+		' . get_policy_where($graph_auth_method, $policies, "WHERE dg.host_id = 0 AND (h.id IS NULL OR h.deleted = '')");
+
+	return "($alias.host_id IN ($devices) OR ($alias.host_id = 0 AND $alias.id IN ($deviceless)))";
+}
+
+/**
+ * Returns the SQL condition for the devices a report may use: those its owner
+ * may view. Only a report manager's report can have its graph permission
+ * setting turned off. Called for automatic lists, for report runs and before
+ * data sources are offered or added on the pages.
+ *
+ * @param int    $report_id The report id.
+ * @param string $alias     The alias of the data_local table in the query.
+ *
+ * @return string The condition, see reportit_device_sql().
+ */
+function reportit_report_device_sql(int $report_id, string $alias): string {
+	$report = db_fetch_row_prepared('SELECT user_id, graph_permission
+		FROM plugin_reportit_reports
+		WHERE id = ?',
+		[$report_id]);
+
+	$owner = is_array($report) ? (int) ($report['user_id'] ?? 0) : 0;
+
+	if ($owner > 0 && $report['graph_permission'] != 'on' && is_realm_allowed(REPORTIT_USER_ADMIN, $owner)) {
+		return '1 = 1';
+	}
+
+	return reportit_device_sql($owner, $alias);
+}
+
+/**
+ * Returns the data items a run of a report uses. An item on a device the owner
+ * of the report may not view stays in the report, but is not used. Called from
+ * runtime() before the results of the last run are replaced.
+ *
+ * @param int $report_id The report id.
+ *
+ * @return int[] The ids of the data items.
+ */
+function reportit_usable_data_items(int $report_id): array {
+	$rows = db_fetch_assoc_prepared('SELECT di.id
+		FROM plugin_reportit_data_items AS di
+		LEFT JOIN data_local AS dl
+		ON dl.id = di.id
+		WHERE di.report_id = ?
+		AND (dl.id IS NULL OR ' . reportit_report_device_sql($report_id, 'dl') . ')',
+		[$report_id]);
+
+	return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id'));
+}
+
+/**
+ * Returns the FROM clause for the stored results of a report, for every page,
+ * export and mail that shows them. The results on a device the owner of the
+ * report may no longer view are left out, but stay stored. The aliases are a
+ * for the results, b for the data items and c for the data source names.
+ *
+ * @param int $report_id The report id.
+ *
+ * @return string The tables and their joins.
+ */
+function reportit_results_source(int $report_id): string {
+	return "plugin_reportit_results_$report_id AS a
+		LEFT JOIN data_local AS dl
+		ON dl.id = a.id
+		INNER JOIN plugin_reportit_data_items AS b
+		ON b.id = a.id
+		AND b.report_id = $report_id
+		AND (dl.id IS NULL OR " . reportit_report_device_sql($report_id, 'dl') . ')
+		INNER JOIN data_template_data AS c
+		ON c.local_data_id = a.id';
+}
+
+/**
+ * Keeps the data sources that a user may add to a report: those on a device
+ * which both the user and the report's owner may view. Called from the add
+ * action of the data item list.
+ *
+ * @param int   $report_id The report id.
+ * @param array $ids       The data source ids, as posted.
+ * @param int   $user_id   The user who adds them.
+ *
+ * @return int[] The ids of the data sources that may be added.
+ */
+function reportit_addable_data_sources(int $report_id, array $ids, int $user_id): array {
+	$ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+
+	if (!cacti_sizeof($ids)) {
+		return [];
+	}
+
+	$rows = db_fetch_assoc_prepared('SELECT dl.id
+		FROM data_local AS dl
+		WHERE dl.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
+		AND ' . reportit_device_sql($user_id, 'dl') . '
+		AND ' . reportit_report_device_sql($report_id, 'dl'),
+		$ids);
+
+	return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id'));
+}
+
+/**
+ * Returns the name of a data source as a user may see it. Called for the
+ * confirmation pages and the title of a data item's edit page.
+ *
+ * @param int $id      The data source id.
+ * @param int $user_id The user the name is shown to.
+ *
+ * @return string The name, or 'Restricted' if the user may not view its device.
+ */
+function reportit_data_source_name(int $id, int $user_id): string {
+	$name = db_fetch_cell_prepared('SELECT dtd.name_cache
+		FROM data_template_data AS dtd
+		INNER JOIN data_local AS dl
+		ON dl.id = dtd.local_data_id
+		WHERE dtd.local_data_id = ?
+		AND ' . reportit_device_sql($user_id, 'dl'),
+		[$id]);
+
+	return is_string($name) && $name != '' ? $name : __('Restricted', 'reportit');
 }
