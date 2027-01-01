@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:58-0500\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -16,11 +16,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1211,8 +1206,8 @@ msgid "Enable Use of Graph Permissions"
 msgstr "Gbanye Iji Ikike Eserese"
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
-msgstr "Ọ bụrụ na agbanyere ya (ndabara), a ga-eji ikike eserese nke onye nwe ya zaa ndepụta ihe data dị na ya na akpaghị aka: 'site na ngwaọrụ'."
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
+msgstr ""
 
 #: lib/const_reports.php
 msgid "Auto Generated Email"
@@ -1623,6 +1618,12 @@ msgstr "Nhọrọ: Ị nwere ike ịkọwa aha otu nke a ga-egosi dịka isiokwu
 msgid "Unknown Owner"
 msgstr "Onye Nwe Amaghị"
 
+#: lib/funct_shared.php reportit.php
+#, fuzzy
+#| msgid "Metric"
+msgid "Restricted"
+msgstr "Nkeji Ntụle"
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr "Faịlụ ahụ buru oke ibu."
@@ -1809,6 +1810,10 @@ msgid "Does not exist anymore"
 msgstr "Ọ dịghịzi adị"
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr "Agụnyere n'Akụkọ"
 
@@ -1844,6 +1849,14 @@ msgstr "Isiokwu Nta (nhọrọ)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Họrọ mpaghara oge nke ozi oge ngbanwe gị na-esote ga-adabere na ya."
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
+msgstr ""
+
+#: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1921,6 +1934,11 @@ msgstr "Oge mgbanwe:"
 #: reportit.php
 msgid "You must select at least one Report."
 msgstr "Ị ga-ahọrọ opekata mpe otu Mkpesa."
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
 
 #: setup.php
 msgid "ReportIt - Report Viewing"
@@ -2634,6 +2652,9 @@ msgstr "Ọnọ."
 #, php-format
 msgid "Results [%s]"
 msgstr "Nsonaazụ [%s]"
+
+#~ msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+#~ msgstr "Ọ bụrụ na agbanyere ya (ndabara), a ga-eji ikike eserese nke onye nwe ya zaa ndepụta ihe data dị na ya na akpaghị aka: 'site na ngwaọrụ'."
 
 #~ msgid "f_nan - Number of NaNs"
 #~ msgstr "f_nan - Ọnụọgụgụ NaN"
