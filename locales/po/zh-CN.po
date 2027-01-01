@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:58-0500\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
 "PO-Revision-Date: 2026-11-26 05:53+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/reportit/zh_Hans/>\n"
@@ -17,11 +17,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 5.11.4\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1212,8 +1207,8 @@ msgid "Enable Use of Graph Permissions"
 msgstr "启用图形权限"
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
-msgstr "如果启用（默认），则可用数据项列表将按所有者的图形权限自动过滤：“by device”。"
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
+msgstr ""
 
 #: lib/const_reports.php
 msgid "Auto Generated Email"
@@ -1624,6 +1619,12 @@ msgstr "可选：您可以定义一个组名称，该名称应显示为报表中
 msgid "Unknown Owner"
 msgstr "未知所有者"
 
+#: lib/funct_shared.php reportit.php
+#, fuzzy
+#| msgid "Metric"
+msgid "Restricted"
+msgstr "公制"
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr "文件太大。"
@@ -1810,6 +1811,10 @@ msgid "Does not exist anymore"
 msgstr "不再存在"
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr "已包含在报告中"
 
@@ -1845,6 +1850,14 @@ msgstr "副标题 （可选）"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "选择您的后续 shifttime 信息所基于的时区。"
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
+msgstr ""
+
+#: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1922,6 +1935,11 @@ msgstr "班次时间："
 #: reportit.php
 msgid "You must select at least one Report."
 msgstr "您必须至少选择一个报告."
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
 
 #: setup.php
 msgid "ReportIt - Report Viewing"
@@ -2635,6 +2653,9 @@ msgstr "位置"
 #, php-format
 msgid "Results [%s]"
 msgstr "结果 [%s]"
+
+#~ msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+#~ msgstr "如果启用（默认），则可用数据项列表将按所有者的图形权限自动过滤：“by device”。"
 
 #~ msgid "f_nan - Number of NaNs"
 #~ msgstr "f_nan-NaN数"
