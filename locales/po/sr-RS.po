@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:58-0500\n"
+"POT-Creation-Date: 2026-12-29 18:56-0800\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -15,11 +15,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: include/global_arrays.php lib/const_reports.php lib/const_variables.php
 #: templates.php
@@ -1210,8 +1205,8 @@ msgid "Enable Use of Graph Permissions"
 msgstr "Омогући коришћење дозвола за графиконе"
 
 #: lib/const_reports.php
-msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
-msgstr "Ако је омогућено (подразумевано), листа доступних ставки података биће аутоматски филтрирана према власниковим дозволама за графиконе: 'по уређају'."
+msgid "If enabled (default), the report offers, adds and uses only Data Sources on Devices that its owner may view. Only a report manager can disable it, for a report that a report manager owns."
+msgstr ""
 
 #: lib/const_reports.php
 msgid "Auto Generated Email"
@@ -1622,6 +1617,12 @@ msgstr "Опционо: Можете дефинисати назив групе 
 msgid "Unknown Owner"
 msgstr "Непознат власник"
 
+#: lib/funct_shared.php reportit.php
+#, fuzzy
+#| msgid "Metric"
+msgid "Restricted"
+msgstr "Метрика"
+
 #: lib/funct_validate.php
 msgid "The file is to big."
 msgstr "Датотека је превелика."
@@ -1808,6 +1809,10 @@ msgid "Does not exist anymore"
 msgstr "Више не постоји"
 
 #: reportit.php
+msgid "Included, but not used: the owner may not view the Device"
+msgstr ""
+
+#: reportit.php
 msgid "Included in Report"
 msgstr "Укључено у извештај"
 
@@ -1843,6 +1848,14 @@ msgstr "Поднаслов (опционо)"
 #: reportit.php
 msgid "Select the time zone your following shifttime information will be based on."
 msgstr "Изаберите временску зону на којој ће се заснивати следеће информације о времену смене."
+
+#: reportit.php
+msgid "Data Sources on Devices that you or the owner of the report may not view were not added."
+msgstr ""
+
+#: reportit.php
+msgid "The settings were not copied, because the selected Data Source is not part of the Report."
+msgstr ""
 
 #: reportit.php
 msgid "Click 'Continue' to Run the following Report:"
@@ -1920,6 +1933,11 @@ msgstr "Време смене:"
 #: reportit.php
 msgid "You must select at least one Report."
 msgstr "Морате изабрати бар један извештај."
+
+#: setup.php
+#, php-format
+msgid "ERROR: ReportIt requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
 
 #: setup.php
 msgid "ReportIt - Report Viewing"
@@ -2633,6 +2651,9 @@ msgstr "Поз."
 #, php-format
 msgid "Results [%s]"
 msgstr "Резултати [%s]"
+
+#~ msgid "If enabled (default) the list of available data items will be filtered automatically by owner's graph permission: 'by device'."
+#~ msgstr "Ако је омогућено (подразумевано), листа доступних ставки података биће аутоматски филтрирана према власниковим дозволама за графиконе: 'по уређају'."
 
 #~ msgid "f_nan - Number of NaNs"
 #~ msgstr "f_nan - Број NaN вредности"
